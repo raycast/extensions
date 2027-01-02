@@ -68,7 +68,7 @@ interface TaskFormProps {
   /** True when rendered as the root Create Task command (pops to root / closes window on submit) */
   isRootCommand?: boolean;
   shouldCloseMainWindow?: boolean;
-  onSaved?: (task: Task) => void | Promise<void>;
+  onSaved?: (task: Task, workspaceId?: string) => void | Promise<void>;
 }
 
 export function TaskForm({
@@ -527,7 +527,7 @@ export function TaskForm({
               : undefined,
         });
         await showToast({ style: Toast.Style.Success, title: "Task Updated" });
-        await onSaved?.(updated);
+        await onSaved?.(updated, workspaceId);
         pop();
       } catch (err) {
         await showFailureToast(err, { title: "Failed to update task" });

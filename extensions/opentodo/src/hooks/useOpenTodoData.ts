@@ -80,6 +80,7 @@ async function fetchOpenTodoSnapshot(
   ]);
 
   const snapshot: OpenTodoCoreSnapshot = {
+    capabilities: await client.capabilities(),
     me,
     workspaces,
     projects,

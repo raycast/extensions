@@ -57,6 +57,9 @@ import {
   WorkspacePartitioner,
   isWorkspaceFeatureEnabled,
 } from "../lib/workspaces";
+import { LinkPersonAction } from "./PeopleList";
+import { PlanWorkBlock } from "./WorkBlockForm";
+import { setTaskCompletion, workBlocks } from "../lib/work-blocks";
 import { TaskForm } from "./TaskForm";
 
 interface TaskDetailProps {
@@ -584,9 +587,11 @@ function TaskSubtasksView({
 
   async function toggleSubtask(sub: Task) {
     try {
-      await getOpenTodoClient().updateTask(sub.id, {
-        completed_at: sub.completed_at ? null : Date.now(),
-      });
+      await setTaskCompletion(
+        getOpenTodoClient(),
+        sub,
+        sub.completed_at ? null : Date.now(),
+      );
       await onRefresh();
     } catch (err) {
       await showFailureToast(err, { title: "Failed to toggle subtask" });
@@ -706,18 +711,33 @@ function TaskSubtasksView({
 }
 
 export function TaskDetail({
-  task,
-  allTasks,
+  task: original,
+  allTasks: initialTasks,
   workspaces,
   projects,
   sections,
   labels,
   fields,
   runningEntry,
-  partitioner,
+  partitioner: initialPartitioner,
   onRefresh,
 }: TaskDetailProps) {
   const { pop } = useNavigation();
+  // Raycast keeps the props of a pushed detail even after its list refreshes.
+  const [detail, setDetail] = useState({
+    task: original,
+    allTasks: initialTasks,
+    partitioner: initialPartitioner,
+  });
+  const { task, allTasks, partitioner } = detail;
+  function showSavedTask(saved: Task) {
+    // PATCH returns the full task, omitting cleared fields. Only carry over
+    // the list's workspace state if its placement still matches.
+    setDetail({
+      ...detail,
+      task: { ...saved, task_state: partitioner.getTaskState(saved) },
+    });
+  }
   const prefs = getExtensionPreferences();
   const client = getOpenTodoClient();
 
@@ -740,6 +760,40 @@ export function TaskDetail({
 
   const wsId = partitioner.getTaskWorkspaceId(task);
   const workspace = partitioner.getWorkspaceById(wsId);
+
+  async function afterEdit(saved: Task, selectedId = wsId) {
+    void onRefresh();
+    if (
+      !selectedId ||
+      partitioner.getTaskState(saved)?.workspace_id === selectedId
+    ) {
+      showSavedTask(saved);
+      return;
+    }
+    // A project or workspace move invalidates both the task's state and
+    // the set of other tasks we can use for overlap warnings.
+    let rows: Task[] = [];
+    let current: Task | undefined;
+    try {
+      rows = await getOpenTodoClient(client.scope).listTasks({
+        workspace_id: selectedId,
+      });
+      current = rows.find((t) => t.id === saved.id);
+      if (!current)
+        throw new Error("Reopen the task in its current workspace.");
+    } catch (error) {
+      rows = [];
+      await showFailureToast(error, {
+        title: "Task saved but workspace unavailable",
+      });
+    }
+    setDetail({
+      task: current ?? { ...saved, task_state: undefined },
+      allTasks: rows,
+      partitioner: new WorkspacePartitioner(workspaces, projects, rows),
+    });
+  }
+
   const project = task.project_id
     ? projects.find((p) => p.id === task.project_id)
     : undefined;
@@ -765,15 +819,23 @@ export function TaskDetail({
     return sum + Math.max(0, Math.round((end - e.startedAt) / 60_000));
   }, 0);
 
-  const timeTrackingEnabled = isWorkspaceFeatureEnabled(
-    workspace,
-    "time-tracking",
-  );
+  const timeTrackingEnabled =
+    !!workspace && isWorkspaceFeatureEnabled(workspace, "time-tracking");
 
   const markdown = useMemo(() => {
     const blocks: string[] = [`# ${safeText(task.title, "Untitled Task")}`];
     const body = safeText(task.description, "");
     if (body) blocks.push(body);
+    if (
+      task.time_blocks?.length &&
+      workspace &&
+      isWorkspaceFeatureEnabled(workspace, "calendar")
+    ) {
+      const plan = workBlocks(task);
+      blocks.push(
+        `## Work Blocks · ${formatDurationMinutes(plan.reduce((sum, b) => sum + b.minutes, 0))} planned\n\n${plan.map((b) => `- ${formatDueLabel(b)} · ${formatDurationMinutes(b.minutes)}`).join("\n")}`,
+      );
+    }
     if (task.appends?.length) {
       blocks.push(
         "---\n\n" + task.appends.map((a) => safeText(a.text)).join("\n\n"),
@@ -830,7 +892,7 @@ export function TaskDetail({
       );
     }
     return blocks.join("\n\n");
-  }, [task, subtasks, doneSubtasks, allTasks, extra, urgency]);
+  }, [task, workspace, subtasks, doneSubtasks, allTasks, extra, urgency]);
 
   const deadlineInfo = formatDeadlineCountdown(task.deadline);
   const priorityMeta = PRIORITY_META[(task.priority ?? 4) as TaskPriority];
@@ -839,9 +901,12 @@ export function TaskDetail({
   async function toggleComplete() {
     try {
       const completing = !task.completed_at;
-      await client.updateTask(task.id, {
-        completed_at: completing ? Date.now() : null,
-      });
+      const saved = await setTaskCompletion(
+        client,
+        task,
+        completing ? Date.now() : null,
+      );
+      showSavedTask(saved);
       if (completing) await celebrateIfEnabled();
       await showToast({
         style: Toast.Style.Success,
@@ -1089,9 +1154,23 @@ export function TaskDetail({
                   sections={sections}
                   labels={labels}
                   partitioner={partitioner}
-                  onSaved={onRefresh}
+                  onSaved={afterEdit}
                 />
               }
+            />
+            <LinkPersonAction
+              task={task}
+              workspaceId={wsId}
+              scope={client.scope}
+              onRefresh={onRefresh}
+            />
+            <PlanWorkBlock
+              task={task}
+              allTasks={allTasks}
+              workspace={workspace}
+              scope={client.scope}
+              onPlanSaved={showSavedTask}
+              onRefresh={onRefresh}
             />
             {timeTrackingEnabled && (
               <Action

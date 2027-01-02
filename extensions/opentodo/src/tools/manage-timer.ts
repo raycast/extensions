@@ -55,6 +55,7 @@ export default async function manageTimerTool(input: Input) {
     throw new Error("taskId is required when action is 'start'");
   }
   if (input.note) requireWritableText(await client.getMe());
+  await client.getRunningTimeEntry({ beforeStart: true });
   const started = await client.startTimer(input.taskId, input.note);
   return { started: true, entryId: started.id, taskId: started.taskId };
 }

@@ -1,5 +1,6 @@
 import { Cache } from "@raycast/api";
 import { connectionScope } from "../api/client";
+import type { ApiFeatures } from "../api/compatibility";
 import { getExtensionPreferences } from "../api/instance";
 import type {
   CustomFieldDef,
@@ -25,6 +26,7 @@ export interface OpenTodoMetadataCache {
 }
 
 export interface OpenTodoCoreSnapshot {
+  capabilities?: ApiFeatures;
   me: MeResponse | null;
   workspaces: Workspace[];
   projects: Project[];

@@ -1,5 +1,14 @@
 # OpenTodo Changelog
 
+## [1.1.0 – People, Pinned Notes and Work Blocks] - {PR_MERGE_DATE}
+
+- Search **People** by name, nickname or circle. See local time, recent interactions and linked tasks in one conversation brief. Log a call or link an existing task without inviting anyone.
+- Find overdue catch-ups and upcoming birthdays in **Keep in Touch**. Log contact or snooze reminders using OpenTodo's quiet periods.
+- Pin notes above recent notes and use `pin:` or `pin:Title` in **Quick Capture Note** to append to a pin.
+- Schedule 30, 60 or 90 minutes at a time, split tasks across days and start Focus from today's blocks. Planning leaves deadlines and tracked time unchanged.
+- Finish a paused Focus session even if its task was deleted. Stop actions in Raycast respect the countdown, including pauses and extensions. Finish a countdown before switching timers.
+- Existing commands still support OpenTodo v1.29. Work blocks require v1.31, pins v1.32 and People v1.34. Raycast checks the server's available features.
+
 ## [Initial Version] - 2027-01-01
 
 - Initial release of this unofficial Raycast client for self-hosted OpenTodo on macOS and Windows. Menu bar features require macOS.

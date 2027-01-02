@@ -10,6 +10,7 @@ import { showFailureToast } from "@raycast/utils";
 import { getExtensionPreferences, getOpenTodoClient } from "../api/instance";
 import type { Workspace, WorkspaceFeatureKey } from "../api/types";
 import { getBuiltInViewWebUrl } from "../lib/urls";
+import { safeText } from "../lib/e2ee";
 import { shortcutLabels } from "../lib/ui";
 import { WORKSPACE_FEATURE_LABELS } from "../lib/workspaces";
 import { WorkspaceSwitcherAction } from "./WorkspaceSwitcherAction";
@@ -30,6 +31,7 @@ export function WorkspaceFeatureDisabledView({
   onFeatureEnabled,
 }: WorkspaceFeatureDisabledViewProps) {
   const meta = WORKSPACE_FEATURE_LABELS[feature];
+  const name = safeText(workspace.name);
   const canManage =
     workspace.role === "owner" ||
     workspace.role === "admin" ||
@@ -39,7 +41,7 @@ export function WorkspaceFeatureDisabledView({
   return (
     <List.EmptyView
       icon={Icon.EyeDisabled}
-      title={`${meta.title} is disabled in "${workspace.name}"`}
+      title={`${meta.title} is disabled in "${name}"`}
       description={`${meta.description}. Switch to another workspace (${shortcutLabels.switchWorkspace}) or re-enable ${meta.title} for this workspace.`}
       actions={
         <ActionPanel>
@@ -50,7 +52,7 @@ export function WorkspaceFeatureDisabledView({
           />
           {canManage && (
             <Action
-              title={`Enable ${meta.title} in ${workspace.name}`}
+              title={`Enable ${meta.title} in ${name}`}
               icon={Icon.CheckCircle}
               onAction={async () => {
                 try {
@@ -59,7 +61,7 @@ export function WorkspaceFeatureDisabledView({
                   });
                   await showToast({
                     style: Toast.Style.Success,
-                    title: `Enabled ${meta.title} in ${workspace.name}`,
+                    title: `Enabled ${meta.title} in ${name}`,
                   });
                   await onFeatureEnabled?.();
                 } catch (err) {

@@ -1,5 +1,6 @@
 import { getOpenTodoClient } from "../api/instance";
 import {
+  addDaysYmd,
   getLocalToday,
   isTaskInToday,
   isTaskSomeday,
@@ -7,6 +8,7 @@ import {
 } from "../lib/dates";
 import { safeText } from "../lib/e2ee";
 import { isTaskAvailable } from "../lib/urgency";
+import { taskPlans, type DayPlans } from "../lib/work-blocks";
 import { ALL_WORKSPACES_ID } from "../lib/workspaces";
 import { resolveToolWorkspace } from "./get-workspaces";
 
@@ -49,18 +51,30 @@ export default async function getTasksTool(input: Input = {}) {
           .then((tasks) => ({ tasks, warnings: [] })),
   ]);
   let result = tasks;
+  let plans: DayPlans | undefined;
   if (!input.filterQuery) {
     const today = getLocalToday();
     result = tasks.filter((t) => !t.deleted_at && !t.habit);
     if (view === "today") {
-      result = result.filter((t) => isTaskInToday(t, today));
+      plans = taskPlans(result, workspaces, today);
+      result = result.filter((t) =>
+        isTaskInToday(t, today, undefined, plans?.has(t.id)),
+      );
     } else if (view === "inbox") {
       result = result.filter(
         (t) =>
           !t.completed_at && !t.project_id && !isTaskSomeday(t) && !t.sector,
       );
     } else if (view === "upcoming") {
-      result = result.filter((t) => isTaskUpcoming(t, today, 14));
+      plans = taskPlans(
+        result,
+        workspaces,
+        addDaysYmd(today, 1),
+        addDaysYmd(today, 14),
+      );
+      result = result.filter(
+        (t) => plans?.has(t.id) || isTaskUpcoming(t, today, 14),
+      );
     } else if (view === "anytime") {
       result = result.filter(isTaskAvailable);
     } else if (view === "someday") {
@@ -106,6 +120,9 @@ export default async function getTasksTool(input: Input = {}) {
       sector: t.sector ?? null,
       energy: t.energy ?? null,
       estimate_minutes: t.estimate_minutes ?? null,
+      ...(t.time_blocks?.length && plans?.has(t.id)
+        ? { scheduled: plans.get(t.id) }
+        : {}),
       project: t.project_id
         ? (projectById.get(t.project_id) ?? t.project_id)
         : "Inbox",

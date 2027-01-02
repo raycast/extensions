@@ -7,14 +7,16 @@ import {
   Form,
   Icon,
   Keyboard,
+  LaunchProps,
   List,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { requireBodyVersion } from "./api/compatibility";
+import { ServerUpdateRequiredError } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type {
   Label,
@@ -29,6 +31,7 @@ import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useWorkspaceSelection } from "./hooks/useWorkspace";
 import { fetchWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
+import { scopePrefix } from "./lib/cache";
 import { formatRelativeTimestamp, getLocalToday } from "./lib/dates";
 import {
   changedText,
@@ -37,11 +40,13 @@ import {
   safeText,
 } from "./lib/e2ee";
 import {
+  appendToPin,
   captureNote,
   expandNoteTemplate,
   extractNoteLinks,
   findBacklinksForNote,
   renderNoteMarkdownForPreview,
+  sortNotes,
 } from "./lib/notes";
 import {
   commandShortcut,
@@ -262,41 +267,88 @@ function NoteForm({
   );
 }
 
+function noteSections(
+  notes: Note[],
+  all: boolean,
+  render: (note: Note) => React.ReactElement,
+) {
+  const pinned = all ? notes.filter((n) => n.pinned) : [];
+  if (!pinned.length) return notes.map(render);
+  const recent = notes.filter((n) => !n.pinned);
+  return (
+    <>
+      <List.Section title="Pinned" subtitle={String(pinned.length)}>
+        {pinned.map(render)}
+      </List.Section>
+      {recent.length > 0 && (
+        <List.Section title="Recent Notes" subtitle={String(recent.length)}>
+          {recent.map(render)}
+        </List.Section>
+      )}
+    </>
+  );
+}
+
+type PinCapture = { scope: string; workspaceId: string; body: string };
+
 function AppendNoteForm({
   note,
   onAppended,
+  capture,
+  scope,
 }: {
   note: Note;
   onAppended: () => Promise<void>;
+  capture?: PinCapture;
+  scope: string;
 }) {
   const { pop } = useNavigation();
-  const [text, setText] = useState("");
-
-  async function handleSubmit() {
-    if (!text.trim()) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Enter text to append",
-      });
-      return;
-    }
-    try {
-      const client = getOpenTodoClient();
-      requireWritableText(await client.getMe(), note.description);
-      await client.appendNote(note.id, text.trim());
-      await showToast({
-        style: Toast.Style.Success,
-        title: `Appended to "${safeText(note.title, "Untitled Note")}"`,
-      });
-      await onAppended();
-      pop();
-    } catch (err) {
-      await showFailureToast(err, { title: "Append failed" });
-    }
-  }
+  const [saving, setSaving] = useState(false);
+  const { handleSubmit, itemProps } = useForm<{ text: string }>({
+    initialValues: { text: capture?.body ?? "" },
+    validation: {
+      text: (value) => (value?.trim() ? undefined : "Enter text to append."),
+    },
+    async onSubmit({ text }) {
+      if (saving) return false;
+      setSaving(true);
+      try {
+        const client = getOpenTodoClient(scope);
+        if (capture) {
+          const meta = await fetchWorkspaceMetadata(scope);
+          await appendToPin(
+            getOpenTodoClient(capture.scope),
+            meta,
+            capture.workspaceId,
+            note,
+            text,
+          );
+        } else {
+          requireWritableText(
+            await client.getMe(),
+            note.title,
+            note.description,
+          );
+          await client.appendNote(note.id, text.trim());
+        }
+        await showToast({
+          style: Toast.Style.Success,
+          title: `Appended to "${safeText(note.title, "Untitled Note")}"`,
+        });
+        await onAppended();
+        pop();
+      } catch (err) {
+        await showFailureToast(err, { title: "Append failed" });
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+  });
 
   return (
     <Form
+      isLoading={saving}
       navigationTitle={`Append · ${safeText(note.title, "Untitled Note")}`}
       actions={
         <ActionPanel>
@@ -308,25 +360,35 @@ function AppendNoteForm({
         </ActionPanel>
       }
     >
+      {capture && (
+        <Form.Description
+          title="Pinned Note"
+          text={safeText(note.title, "Untitled Note")}
+        />
+      )}
       <Form.TextArea
-        id="text"
+        {...itemProps.text}
         title="Text to Append"
-        placeholder="Safe concurrent append (never overwrites edits on other devices)…"
-        value={text}
-        onChange={setText}
+        placeholder="Add text at the end of the note…"
         autoFocus
       />
     </Form>
   );
 }
 
-export default function NotesCommand() {
+export default function NotesCommand(
+  props?: LaunchProps<{ launchContext: { capture?: PinCapture } }>,
+) {
   const { push } = useNavigation();
   const prefs = getExtensionPreferences();
-  const [filter, setFilter] = useState<"all" | "daily" | "templates" | "trash">(
-    "all",
-  );
-  const workspace = useWorkspaceSelection();
+  const scope = scopePrefix();
+  const [capture, setCapture] = useState(props?.launchContext?.capture);
+  const [filter, setFilter] = useState<
+    "all" | "pinned" | "daily" | "templates" | "trash"
+  >("all");
+  const workspace = useWorkspaceSelection({
+    overrideWorkspaceId: capture?.workspaceId,
+  });
   const { data, isLoading, error, revalidate, optimisticMutate, partitioner } =
     useOpenTodoData({
       includeDeleted: filter === "trash",
@@ -339,6 +401,8 @@ export default function NotesCommand() {
   const activeWs = wsState.isLoaded ? wsState.activeWorkspace : undefined;
   const activeWsId = activeWs?.id ?? "";
   const notesEnabled = isWorkspaceFeatureEnabled(activeWs, "notes");
+  const canChangePins =
+    !!data && !getOpenTodoClient(scope).isWorkspaceScopedToken;
 
   const allWsProjects = useMemo(() => {
     if (!data || !partitioner) return [];
@@ -357,8 +421,11 @@ export default function NotesCommand() {
   }, [data, partitioner, activeWsId]);
 
   const allWsNotes = useMemo(() => {
-    if (!data || !partitioner) return [];
-    return partitioner.filterNotes(data.notes, activeWsId);
+    if (!activeWsId || !data || !partitioner) return [];
+    // A project whose parent has not loaded cannot establish where a note belongs.
+    return data.notes.filter(
+      (note) => partitioner.getNoteWriteWorkspaceId(note) === activeWsId,
+    );
   }, [data, partitioner, activeWsId]);
 
   const templates = useMemo(
@@ -379,20 +446,39 @@ export default function NotesCommand() {
   );
 
   const visibleNotes = useMemo(() => {
-    return allWsNotes
-      .filter((n) => {
-        if (filter === "trash") return Boolean(n.deleted_at);
-        if (n.deleted_at) return false;
-        if (filter === "daily") return Boolean(n.day);
-        if (filter === "templates") return Boolean(n.template);
-        return true;
-      })
-      .sort(
-        (a, b) =>
-          (b.updated_at ?? b.created_at ?? 0) -
-          (a.updated_at ?? a.created_at ?? 0),
+    const notes = allWsNotes.filter((n) => {
+      if (capture || filter === "pinned") return !n.deleted_at && n.pinned;
+      if (filter === "trash") return Boolean(n.deleted_at);
+      if (n.deleted_at) return false;
+      if (filter === "daily") return Boolean(n.day);
+      if (filter === "templates") return Boolean(n.template);
+      return true;
+    });
+    return filter === "trash"
+      ? notes.sort((a, b) => (b.deleted_at ?? 0) - (a.deleted_at ?? 0))
+      : sortNotes(notes, data?.me?.favourites);
+  }, [allWsNotes, filter, capture, data?.me?.favourites]);
+
+  async function togglePin(note: Note) {
+    try {
+      const pinned = !note.pinned;
+      await optimisticMutate(
+        getOpenTodoClient(scope).setNotePinned(note.id, pinned),
+        (prev) => ({
+          ...prev,
+          notes: prev.notes.map((n) =>
+            n.id === note.id ? { ...n, pinned } : n,
+          ),
+        }),
       );
-  }, [allWsNotes, filter]);
+      await showToast({
+        style: Toast.Style.Success,
+        title: pinned ? "Note pinned" : "Note unpinned",
+      });
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not change pin" });
+    }
+  }
 
   const refreshAll = async () => {
     await revalidate();
@@ -475,10 +561,84 @@ export default function NotesCommand() {
     />
   );
 
+  if (capture) {
+    const invalid =
+      capture.scope !== scope ||
+      activeWsId !== capture.workspaceId ||
+      typeof capture.body !== "string";
+    return (
+      <List
+        isLoading={isLoading || !wsState.isLoaded}
+        searchBarPlaceholder="Choose a pinned note to append to…"
+      >
+        {error ? (
+          <OpenTodoErrorView error={error} onRetry={refreshAll} />
+        ) : !wsState.isLoaded || !data ? null : invalid || !notesEnabled ? (
+          <List.EmptyView
+            title="Capture workspace unavailable"
+            description="Check your workspace and open Quick Capture again."
+          />
+        ) : !visibleNotes.length ? (
+          <List.EmptyView
+            icon={Icon.Pin}
+            title="No pins in this workspace"
+            description="Pin a note in Notes & Daily Note, then try again."
+          />
+        ) : (
+          <List.Section
+            title="Append to Pinned Note"
+            subtitle={safeText(activeWs?.name)}
+          >
+            {visibleNotes.map((note) => (
+              <List.Item
+                key={note.id}
+                title={safeText(note.title, "Untitled Note")}
+                icon={{ source: Icon.Pin, tintColor: Color.Orange }}
+                subtitle={safeText(
+                  wsProjects.find((p) => p.id === note.project_id)?.name,
+                )}
+                accessories={[
+                  {
+                    text:
+                      note.day ||
+                      safeText(note.description)
+                        .trim()
+                        .split("\n")[0]
+                        .replace(/^#+\s*/, "")
+                        .slice(0, 40),
+                  },
+                ]}
+                actions={
+                  <ActionPanel>
+                    <Action.Push
+                      title="Review and Append"
+                      icon={Icon.PlusCircle}
+                      target={
+                        <AppendNoteForm
+                          note={note}
+                          scope={scope}
+                          capture={capture}
+                          onAppended={async () => {
+                            setCapture(undefined);
+                            void refreshAll();
+                          }}
+                        />
+                      }
+                    />
+                  </ActionPanel>
+                }
+              />
+            ))}
+          </List.Section>
+        )}
+      </List>
+    );
+  }
+
   return (
     <List
       isLoading={isLoading || !wsState.isLoaded}
-      searchBarPlaceholder={`Search standalone notes, daily notes & templates… (${shortcutLabels.switchWorkspace} switch workspace)`}
+      searchBarPlaceholder={`Search notes (${shortcutLabels.switchWorkspace} switch workspace)`}
       isShowingDetail={notesEnabled && visibleNotes.length > 0}
       searchBarAccessory={
         <List.Dropdown
@@ -490,6 +650,11 @@ export default function NotesCommand() {
             title="All Notes"
             value="all"
             icon={Icon.Document}
+          />
+          <List.Dropdown.Item
+            title="Pinned Notes"
+            value="pinned"
+            icon={Icon.Pin}
           />
           <List.Dropdown.Item
             title="Daily Notes"
@@ -519,15 +684,29 @@ export default function NotesCommand() {
           onSelectWorkspace={wsState.setActiveWorkspace}
           onFeatureEnabled={refreshAll}
         />
+      ) : filter === "pinned" && data.capabilities?.pins === false ? (
+        <OpenTodoErrorView
+          error={new ServerUpdateRequiredError()}
+          onRetry={() => {
+            getOpenTodoClient(scope).resetCapabilities();
+            void refreshAll();
+          }}
+        />
       ) : visibleNotes.length === 0 ? (
         <List.EmptyView
           icon={Icon.Document}
           title={
-            filter === "trash"
-              ? "Notes trash is empty"
-              : "No notes in this workspace yet"
+            filter === "pinned"
+              ? "No pinned notes in this workspace"
+              : filter === "trash"
+                ? "Notes trash is empty"
+                : "No notes in this workspace yet"
           }
-          description={`Press ${shortcutLabels.create} to create a note, ${shortcutLabels.dailyNote} for Today's Daily Note, or ${shortcutLabels.switchWorkspace} to switch workspace.`}
+          description={
+            filter === "pinned"
+              ? "Choose Pin Note from All Notes to keep a note here."
+              : `Press ${shortcutLabels.create} to create a note, ${shortcutLabels.dailyNote} for Today's Daily Note, or ${shortcutLabels.switchWorkspace} to switch workspace.`
+          }
           actions={
             <ActionPanel>
               {createNoteAction}
@@ -545,7 +724,7 @@ export default function NotesCommand() {
           }
         />
       ) : (
-        visibleNotes.map((note) => {
+        noteSections(visibleNotes, filter === "all", (note) => {
           const project = note.project_id
             ? allWsProjects.find((p) => p.id === note.project_id)
             : undefined;
@@ -569,14 +748,21 @@ export default function NotesCommand() {
           return (
             <List.Item
               key={note.id}
+              id={note.id}
               title={safeText(note.title, "Untitled Note")}
+              keywords={[
+                safeText(project?.name),
+                ...(note.pinned ? ["pinned"] : []),
+              ]}
               subtitle={note.day ? note.day : undefined}
               icon={
-                note.day
-                  ? { source: Icon.Calendar, tintColor: Color.Green }
-                  : note.template
-                    ? { source: Icon.CopyClipboard, tintColor: Color.Purple }
-                    : { source: Icon.Document, tintColor: Color.Blue }
+                note.pinned && !note.deleted_at
+                  ? { source: Icon.Pin, tintColor: Color.Orange }
+                  : note.day
+                    ? { source: Icon.Calendar, tintColor: Color.Green }
+                    : note.template
+                      ? { source: Icon.CopyClipboard, tintColor: Color.Purple }
+                      : { source: Icon.Document, tintColor: Color.Blue }
               }
               accessories={[
                 ...(note.template
@@ -585,10 +771,11 @@ export default function NotesCommand() {
                 ...(project
                   ? [
                       {
-                        tag: {
-                          value: safeText(project.name),
-                          color: resolveColor(project.color, Color.Blue),
+                        icon: {
+                          source: Icon.CircleFilled,
+                          tintColor: resolveColor(project.color, Color.Blue),
                         },
+                        tooltip: safeText(project.name),
                       },
                     ]
                   : []),
@@ -693,10 +880,19 @@ export default function NotesCommand() {
                           target={
                             <AppendNoteForm
                               note={note}
+                              scope={scope}
                               onAppended={refreshAll}
                             />
                           }
                         />
+                        {canChangePins && (
+                          <Action
+                            title={note.pinned ? "Unpin Note" : "Pin Note"}
+                            icon={note.pinned ? Icon.PinDisabled : Icon.Pin}
+                            shortcut={commandShortcut("p", "shift")}
+                            onAction={() => togglePin(note)}
+                          />
+                        )}
                         <Action
                           title="Convert Note to Task"
                           icon={Icon.CheckCircle}

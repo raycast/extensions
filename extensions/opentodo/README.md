@@ -1,12 +1,13 @@
 # Raycast Extension for OpenTodo
 
-An **unofficial OpenTodo client** for Raycast — a fast, workspace-isolated TypeScript extension for self-hosted **[OpenTodo](https://open-todo.app)** (tasks, notes, habits, time tracking, routines, objectives, and AI tools).
+An **unofficial OpenTodo client** for Raycast. Manage tasks, people, notes, habits and time in your self-hosted **[OpenTodo](https://open-todo.app)** workspaces.
 
 > This extension is an independent community project for OpenTodo and is not made by or affiliated with the OpenTodo project.
 
 ## Highlights
 
 - Switch workspaces with `⌘⇧W`. The extension respects workspace feature settings and token permissions.
+- Prepare for a call in **People**, append a thought to a pinned note, or split one task across several afternoons in **My Tasks**.
 - Open saved lists and preview live filters with the same evaluator OpenTodo uses. OpenTodo also determines which workspace a task belongs to, whether it is available and what it blocks.
 - Create tasks with Quick Add or the task form, including a start date and time. Manage notes, habits, timers, objectives and routines from Raycast.
 - Cached data is separated by server and token. Lists refresh in the background, and failed actions roll back. The extension refuses redirects when sending credentials and hides encrypted text.
@@ -16,6 +17,12 @@ An **unofficial OpenTodo client** for Raycast — a fast, workspace-isolated Typ
 The extension supports macOS and Windows. The menu bar and its configuration are available on macOS only. For the shortcuts below, use `Ctrl` for `⌘`, `Shift` for `⇧` and `Alt` for `⌥` on Windows.
 
 Use [OpenTodo v1.29.0](https://github.com/OpenTodoApp/OpenTodo/releases/tag/v1.29.0) or later, or a development build that includes [the task query API](https://github.com/OpenTodoApp/OpenTodo/pull/2962). If Raycast asks you to update, upgrade your server and choose **Retry**.
+
+| Feature | First supported OpenTodo release | Access |
+| --- | --- | --- |
+| Work blocks | v1.31 | Calendar enabled in the workspace. Planning accepts a workspace-scoped write token. Starting Focus also needs Time Tracking, Focus and an account-wide Full token. |
+| Pinned notes | v1.32 | Notes enabled. Workspace tokens can see your pins. Changing pins and appending require an account-wide Full token. |
+| People and Keep in Touch | v1.34 | Account-wide Full token, even for browsing. |
 
 1. In OpenTodo, open **Settings → Integrations → API tokens → New token**. Start with a **workspace-scoped token** (`otw_…`). Choose **Workspaces → Only these** and select the workspaces Raycast needs. Use **Read** if you only browse.
 2. Open an OpenTodo command in Raycast. Enter the final HTTPS URL of your server (for example `https://todo.example.com`) and paste the token into **API Token**. HTTP is allowed only for a server on the same machine (`localhost`, `127.0.0.0/8` or `[::1]`).
@@ -29,7 +36,35 @@ The active workspace, pinned task and menu bar sections are saved separately for
 
 Use an account-wide token (`ot_…`) only for routes that require it. Workspace-scoped tokens can read preferences, saved lists and task queries. Quick Add parsing, habits, timer controls, objectives, activity and Away mode need an account-wide token. Choose **Read** for account-wide browsing and **Full** only for account-wide actions that need write access. See [OpenTodo’s token scopes](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#token-scopes).
 
-### Saved views and filters
+## People and conversation briefs
+
+Open **People**, type a name, nickname or circle, then press **Enter**. The conversation brief shows the person's local time when available, last contact, five recent interactions and open tasks grouped by **Talk About**, **Waiting For** and **About**. Use `⌘⇧W` to change which workspace's tasks you see. Contacts and history are personal across workspaces.
+
+- From an open task, choose **Link to Person** (`⌘⌥L`). Press **Enter** for **Talk About**, or choose another group in Actions. The person needs no account and receives no invitation or notification. **Waiting For** also clears assignees and puts the person's name on the task, where project members may see it. Raycast asks before doing this.
+- After a call, choose **Log Interaction** (`⌘L`) for a date, contact method and optional summary. **Log Contact Today** (`⌘⇧L`) records just the date.
+- Use **Keep in Touch** for catch-ups due today or overdue and birthdays in the next 30 days. OpenTodo uses the person's own rhythm or the shortest rhythm of their circles. Zero turns off catch-ups. **Snooze** (`⌘S`) hides both reminders until tomorrow, next week or next month. Choose **Snoozed** to resume early.
+
+The directory stays out of menu bar items, widgets, the extension's persistent cache and Raycast AI tools. Use OpenTodo for encrypted contacts.
+
+## Pinned notes
+
+Choose **Pin Note** or **Unpin Note** (`⌘⇧P`) in **Notes & Daily Note**. Your OpenTodo pins appear above recent notes. Pinning a shared note is private. Text you append to it is visible to anyone who can read the note.
+
+In **Quick Capture Note**, use `pin:` as the title to choose a pin and review your text. Use `pin:Session Log` and a body to append directly to a pinned note named *Session Log*. The title must match exactly, ignoring case, in the chosen workspace. A missing or ambiguous match leaves your notes unchanged. Ordinary titles create notes and `daily` still opens or appends to today's daily note.
+
+## Work blocks
+
+Choose **Plan a Work Block** (`⌘⌥B`) on an open, non-repeating task without a fixed time zone. Pick **30**, **60** or **90 minutes** and a start time. Repeat to add another block. OpenTodo stores the last block as the task's do-on date and estimate. The hard deadline stays unchanged. Raycast checks for schedule changes before saving and warns about overlaps in the same workspace.
+
+For a **Someday** task or a block before the task’s start, Raycast asks before moving **Start** to the block’s day and clearing the start time. Cancel to keep editing without saving. If you defer a task elsewhere, its blocks stay off earlier days. Today and today’s blocks both wait for any start time you set.
+
+**My Tasks → Work Blocks** shows the plan by day. Use Actions to edit a block, add another or remove one from a split task. To clear the last do-on time, use **Edit Task**. Completing a task releases future extra blocks. OpenTodo keeps the do-on date and blocks that have started.
+
+**Today** shows the daily total beside the first open group. A report with 30 minutes this morning and an hour tomorrow contributes 30 minutes to today’s plan. A deadline today won’t pull tomorrow’s scheduled time into that total. **Upcoming** shows the task once, on its first scheduled day in the range. Use **Work Blocks** to see individual slots.
+
+Choose **Start Focus** on today's blocks in either **My Tasks → Work Blocks** or **Time Tracking & Focus**. Scheduling alone records no time. The countdown starts when you choose Start Focus, for the block's full length. Use **Finish Focus** when it ends to stop the server timer and cap the entry at the planned duration.
+
+## Saved views and filters
 
 **My Tasks** and the menu bar load [saved lists](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#a-views-tasks) from OpenTodo. **Search Everywhere → Live Filter Query**, custom menu bar filters and the Get Tasks AI tool send unsaved queries to the same server evaluator. The server returns matches in order and explains unknown names. Trying a query never creates a view.
 
@@ -53,7 +88,7 @@ Run **Manage Widgets** in Raycast and add **Open Tasks**, **Focus**, and **Habit
 
 Use **Configure Widget** on each card to set independent filters. Leave **Workspace** blank to follow the active workspace, enter `*` for all accessible workspaces, or enter a workspace name or ID. **Project** takes a name or ID within that scope. If names repeat, use the ID. Opening a widget’s list keeps the filters for that view without changing your saved workspace.
 
-In **Open Tasks**, **Next 7 Days** covers the seven days starting tomorrow. It checks start dates, due dates and deadlines. A task that starts tomorrow with no due date appears in both **Tomorrow** and **Next 7 Days**.
+In **Open Tasks**, **Next 7 Days** covers the seven days starting tomorrow. It checks start dates, due dates, deadlines and scheduled work blocks. A task that starts tomorrow with no due date appears in both **Tomorrow** and **Next 7 Days**. Split tasks appear once per list, even if they have several blocks that day.
 
 At one-third width, each list page shows three rows. Use **⌘⇧↓** and **⌘⇧↑** to page through up to 12 items. Raycast refreshes the cards when shown and every five minutes in the background.
 
@@ -61,13 +96,15 @@ At one-third width, each list page shows three rows. Use **⌘⇧↓** and **⌘
 
 Focus first looks for a task pinned with **Pin as Focus Task** in My Tasks. With suggestions enabled, it then checks today’s OpenTodo focus list and finally picks the highest-priority available task in Today. You can turn off suggestions in **Configure Widget** and set a default of 15, 25, 45 or 60 minutes, or choose an open-ended timer. The initial setting is 25 minutes.
 
-Raycast manages the countdown. OpenTodo syncs each work period as a time entry on the task. Pausing closes the entry and resuming starts a new one, so breaks are excluded. If a widget filter hides a paused task, change the filter to resume it or choose **Finish Paused Focus** before starting another block. **Choose Finish Focus when the countdown reaches zero.** The server timer keeps running until you finish. Finishing in the widget caps the entry at the planned end, including any five-minute extensions.
+Raycast manages the countdown. OpenTodo syncs each work period as a time entry on the task. Pausing closes the entry and resuming starts a new one, so breaks are excluded. **Choose Finish Focus when the countdown reaches zero.** The server timer keeps running until you finish. Stopping through this extension on the same connection caps the entry at the planned end, including any five-minute extensions.
+
+If a paused task was deleted or moved out of view, choose **Finish Paused Focus** in **Work Blocks**, **Time Tracking & Focus** or the Focus widget. This clears the pause without logging more time. If the task is in another workspace, you can switch there to resume it instead.
 
 OpenTodo’s API exposes native Focus sessions as read-only. The widget shows their live countdown or elapsed time and opens OpenTodo to manage them.
 
-Starting a timer from a task, the menu bar or **Time Tracking & Focus** checks for a running timer across workspaces. Raycast asks before switching and checks again after you confirm. **Stop Running Timer** checks the selected entry before stopping it. If you switched tasks on another device, refresh **Time Tracking & Focus** to see the current task.
+Starting a timer from a task, the menu bar or **Time Tracking & Focus** checks for a running timer across workspaces. Finish a running Focus countdown before switching tasks. For ordinary timers, Raycast asks before switching and checks again after you confirm. **Stop Running Timer** checks the selected entry before stopping it. If you switched tasks on another device, refresh **Time Tracking & Focus** to see the current task.
 
-## Commands (15)
+## Commands (16)
 
 | Command | Mode | Description |
 | --- | --- | --- |
@@ -75,10 +112,11 @@ Starting a timer from a task, the menu bar or **Time Tracking & Focus** checks f
 | **Quick Add Task** | No-View | Native 10-language NLP (`POST /api/v1/quick-add/parse`): dates, times, `#project`, `@label` (auto-created in active workspace), `p1–p4`, `+estimate`, `spent/estimate`, `~energy`, recurrence, reminders, inline links, and `reuse: true` on reusable lists |
 | **Create Task** | View | Task form with separate start and due times, OpenTodo API defaults (`workspace.default`, `/me` opt-in features, `project.billable`, `default_reminder`), optional clipboard/selection title prefill, and draft preservation until saved |
 | **Projects & Reusable Lists** | View | Nested projects, Flow Modes (`parallel`, `sequential`, `area`), Reusable Lists with batch auto-reopen, Sections, Project Notes, Archive |
-| **Notes & Daily Note** | View | Standalone notes, Today's Daily Note (`⌘D`), Note Templates (`{{date}}`, `{{weekday}}`, `{{time}}`, `{{title}}`), Markdown preview, outgoing links & Backlinks, safe concurrent append (`⌘⇧A`), Convert Note to Task |
-| **Quick Capture Note** | No-View | Instantly create a standalone note — or pass `daily` as the title to append to today's Daily Note |
+| **People** | View | Conversation briefs, linked tasks, interaction history, catch-ups and birthdays |
+| **Notes & Daily Note** | View | Pinned and recent notes, Today's Daily Note (`⌘D`), Note Templates (`{{date}}`, `{{weekday}}`, `{{time}}`, `{{title}}`), Markdown preview, outgoing links & Backlinks, safe concurrent append (`⌘⇧A`), Convert Note to Task |
+| **Quick Capture Note** | No-View | Create a standalone note, append to today's note with `daily`, or target a pinned note with `pin:` or `pin:Title` |
 | **Habits** | View | Scheduled, Target (`N/week` or `N/month`), and Amount (`+step` / `set_amount`) habits; Done (`Enter`), Tiny (`⌘T`), Skip (`⌘⌥S`), Check-in note / past-day fix (`⌘L`), 28-day visual strip, Strength, Streaks, At-Risk badges, Graduate/Resume |
-| **Time Tracking & Focus** | View | Active timer / Focus session (Pomodoro/Flowtime/Countdown), Start/Stop timer, log manual entries, daily totals |
+| **Time Tracking & Focus** | View | Today's work blocks, active timer or Focus session, manual entries and daily totals |
 | **Stop / Start Timer** | No-View | Immediately stops the running timer, or opens Time Tracking if none is running |
 | **Objectives, Review & Away** | View | Quarterly & Weekly Objectives (5-open cap), Workspace Activity feed, Quick Stats, and Away Mode (vacation/sick skip + pause reminders) |
 | **Routines & Automations** | View | Run workspace/global routines, dry-run tests, apply/dismiss AI Proposals, and Undo recent runs |

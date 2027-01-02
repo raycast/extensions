@@ -1,4 +1,5 @@
-import type { Project, Task, TimeEntry } from "../api/types";
+import type { Project, Task, TimeEntry, Workspace } from "../api/types";
+import { taskPlans, type DayPlans } from "./work-blocks";
 import {
   addDaysYmd,
   isTaskDeferred,
@@ -57,15 +58,36 @@ export const taskPeriodLabels: Record<TaskPeriod, string> = {
   all: "All Open Tasks",
 };
 
+export function widgetPlans(
+  tasks: Task[],
+  workspaces: Workspace[],
+  period: TaskPeriod,
+  today: string,
+): DayPlans {
+  if (period === "all") return new Map();
+  if (period === "today") return taskPlans(tasks, workspaces, today);
+  const tomorrow = addDaysYmd(today, 1);
+  return taskPlans(
+    tasks,
+    workspaces,
+    tomorrow,
+    period === "tomorrow" ? tomorrow : addDaysYmd(today, 7),
+  );
+}
+
 export function widgetTasks(
   tasks: Task[],
   period: TaskPeriod,
   today: string,
-  projectId?: string,
-  limit = 12,
+  {
+    projectId,
+    limit = 12,
+    plans,
+  }: { projectId?: string; limit?: number; plans?: DayPlans } = {},
 ) {
   const tomorrow = addDaysYmd(today, 1);
   const weekEnd = addDaysYmd(today, 7);
+  const date = (task: Task) => plans?.get(task.id)?.first ?? task.due;
   return tasks
     .filter((t) => {
       if (
@@ -77,12 +99,13 @@ export function widgetTasks(
         return false;
       switch (period) {
         case "today":
-          return isTaskInToday(t, today);
+          return isTaskInToday(t, today, undefined, plans?.has(t.id));
         case "tomorrow":
           return (
             !isTaskSomeday(t) &&
             !isTaskDeferred(t, tomorrow) &&
-            (t.due?.date === tomorrow ||
+            (plans?.has(t.id) ||
+              t.due?.date === tomorrow ||
               t.deadline === tomorrow ||
               t.start === tomorrow)
           );
@@ -90,9 +113,10 @@ export function widgetTasks(
           return (
             !isTaskSomeday(t) &&
             !isTaskDeferred(t, weekEnd) &&
-            [t.start, t.due?.date, t.deadline].some(
-              (date) => date && date > today && date <= weekEnd,
-            )
+            (plans?.has(t.id) ||
+              [t.start, t.due?.date, t.deadline].some(
+                (day) => day && day > today && day <= weekEnd,
+              ))
           );
         case "all":
           return true;
@@ -101,11 +125,11 @@ export function widgetTasks(
     .sort(
       (a, b) =>
         Number(isTaskOverdue(b, today)) - Number(isTaskOverdue(a, today)) ||
-        (a.due?.date ?? a.deadline ?? "9999").localeCompare(
-          b.due?.date ?? b.deadline ?? "9999",
+        (date(a)?.date ?? a.deadline ?? "9999").localeCompare(
+          date(b)?.date ?? b.deadline ?? "9999",
         ) ||
         (a.priority ?? 4) - (b.priority ?? 4) ||
-        (a.due?.time ?? "24:00").localeCompare(b.due?.time ?? "24:00"),
+        (date(a)?.time ?? "24:00").localeCompare(date(b)?.time ?? "24:00"),
     )
     .slice(0, limit);
 }

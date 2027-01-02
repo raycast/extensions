@@ -202,6 +202,14 @@ export function isTaskSomeday(task: Task): boolean {
   return task.start === "someday";
 }
 
+// Omit the time for a whole-day preview, e.g. tomorrow in Upcoming.
+export function isTaskActiveOn(task: Task, date: string, time?: string) {
+  if (isTaskSomeday(task) || isTaskDeferred(task, date)) return false;
+  return (
+    !time || task.start !== date || !task.start_time || task.start_time <= time
+  );
+}
+
 export function isTaskOverdue(
   task: Task,
   today: string = getLocalToday(),
@@ -216,15 +224,18 @@ export function isTaskInToday(
   task: Task,
   today: string = getLocalToday(),
   now?: string,
+  scheduledToday = false,
 ): boolean {
   if (task.completed_at || task.deleted_at) return false;
-  if (isTaskSomeday(task) || isTaskDeferred(task, today)) return false;
   if (
-    task.start === today &&
-    task.start_time &&
-    task.start_time > (now ?? getLocalNowHHMM())
+    !isTaskActiveOn(
+      task,
+      today,
+      task.start_time ? (now ?? getLocalNowHHMM()) : undefined,
+    )
   )
     return false;
+  if (scheduledToday) return true;
   if (task.due?.date && task.due.date <= today) return true;
   if (task.deadline && task.deadline <= today) return true;
   if (task.start && task.start === today) return true;
@@ -234,12 +245,13 @@ export function isTaskInToday(
 
 export function getEffectiveDayPart(
   task: Task,
+  time: string | null | undefined = task.due?.time,
 ): "morning" | "afternoon" | "evening" | null {
   if (task.evening) return "evening";
   if (task.day_part === "morning" || task.day_part === "afternoon")
     return task.day_part;
-  if (task.due?.time) {
-    const hour = Number(task.due.time.split(":")[0]);
+  if (time) {
+    const hour = Number(time.split(":")[0]);
     if (Number.isFinite(hour)) {
       if (hour < 12) return "morning";
       if (hour < 18) return "afternoon";
