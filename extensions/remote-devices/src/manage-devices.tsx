@@ -428,7 +428,7 @@ export default function Command() {
                 seed={{
                   nickname: recent.label,
                   protocol: recent.protocol,
-                  host: recent.host,
+                  host: recent.protocol === "ssh" ? (recent.sshAlias ?? recent.host) : recent.host,
                   port: recent.port,
                   username: recent.username,
                   rdpFile: recent.rdpFile,

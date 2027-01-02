@@ -1,11 +1,14 @@
 import { getPreferenceValues } from "@raycast/api";
 import { spawn } from "node:child_process";
-import { access } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 const cliTimeoutMs = 10_000;
 const maxOutputBytes = 2_000_000;
+
+class FarhopCliPathError extends Error {}
 
 export type FarhopCliRunner = (command: string, stdin?: string) => Promise<string>;
 
@@ -24,11 +27,6 @@ function cliFileName(): string {
 function candidateCliPaths(): string[] {
   const fileName = cliFileName();
   const candidates: string[] = [];
-  const fromEnv = process.env.FARHOP_CLI?.trim();
-  if (fromEnv && path.isAbsolute(fromEnv)) candidates.push(fromEnv);
-  const preference = getPreferenceValues<Preferences>()?.farhopCliPath?.trim();
-  if (preference && path.isAbsolute(preference)) candidates.push(preference);
-
   for (const directory of (process.env.PATH ?? "").split(path.delimiter)) {
     if (!directory || !path.isAbsolute(directory)) continue;
     candidates.push(path.join(directory, fileName));
@@ -47,9 +45,10 @@ function candidateCliPaths(): string[] {
   return [...new Set(candidates)];
 }
 
-async function fileExists(filePath: string): Promise<boolean> {
+async function isExecutableFile(filePath: string): Promise<boolean> {
   try {
-    await access(filePath);
+    if (!(await stat(filePath)).isFile()) return false;
+    await access(filePath, constants.X_OK);
     return true;
   } catch {
     return false;
@@ -57,9 +56,25 @@ async function fileExists(filePath: string): Promise<boolean> {
 }
 
 export async function findFarhopCli(): Promise<string | undefined> {
-  if (cachedCliPath !== undefined) return cachedCliPath;
+  const preference = getPreferenceValues<Preferences>()?.farhopCliPath?.trim();
+  const explicitPath = preference || process.env.FARHOP_CLI?.trim();
+  if (explicitPath) {
+    const setting = preference ? "Farhop CLI Path" : "FARHOP_CLI";
+    if (!path.isAbsolute(explicitPath)) {
+      throw new FarhopCliPathError(`${setting} must be an absolute path to farhop-cli.`);
+    }
+    if (!(await isExecutableFile(explicitPath))) {
+      throw new FarhopCliPathError(
+        `No executable was found at the configured ${setting}. Check the path and try again.`,
+      );
+    }
+    return explicitPath;
+  }
+
+  if (cachedCliPath && (await isExecutableFile(cachedCliPath))) return cachedCliPath;
+  cachedCliPath = undefined;
   for (const candidate of candidateCliPaths()) {
-    if (await fileExists(candidate)) {
+    if (await isExecutableFile(candidate)) {
       cachedCliPath = candidate;
       return candidate;
     }
@@ -123,7 +138,10 @@ export async function runFarhopCli(command: string, stdin?: string): Promise<str
 }
 
 export async function requireFarhopCli(): Promise<void> {
-  const status = await readFarhopJson<{ ok?: boolean; capabilities?: string[] }>("ping").catch(() => null);
+  const status = await readFarhopJson<{ ok?: boolean; capabilities?: string[] }>("ping").catch((error: unknown) => {
+    if (error instanceof FarhopCliPathError) throw error;
+    return null;
+  });
   if (status?.ok !== true) {
     throw new Error(
       "Farhop CLI is unavailable. Install farhop-cli and set Farhop CLI Path in the extension preferences.",

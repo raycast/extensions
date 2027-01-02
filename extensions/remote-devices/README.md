@@ -113,7 +113,9 @@ currently provides the CLI as a source build.
 
 1. Build the CLI from Farhop's `dev` branch. Use `farhop-cli.exe` on Windows.
 2. In Remote Devices preferences, set **Farhop CLI Path** to the absolute path of
-   that binary, then enable **Use Farhop for Devices and Connections**.
+   that binary, then enable **Use Farhop for Devices and Connections**. The
+   extension uses that exact path when it is set. Leave it blank for automatic
+   detection.
 3. Run **Manage Devices**. On first use, Farhop imports the existing saved
    shortcuts and history. The original Raycast data is kept as a backup. If
    Farhop skips incompatible entries, the extension reports how many were skipped.

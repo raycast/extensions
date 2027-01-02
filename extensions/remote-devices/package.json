@@ -43,6 +43,7 @@
       "title": "Farhop CLI Path",
       "description": "Optional absolute path to a Farhop CLI you built or installed. Used when Farhop is enabled.",
       "type": "textfield",
+      "placeholder": "Absolute Path to farhop-cli",
       "required": false
     },
     {
