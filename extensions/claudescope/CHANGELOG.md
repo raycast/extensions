@@ -1,6 +1,6 @@
 # ClaudeScope Changelog
 
-## [Menu Bar and Synced Sessions] - {PR_MERGE_DATE}
+## [Menu Bar and Synced Sessions] - 2027-01-02
 
 - Add the ClaudeScope Menu Bar command: how many live sessions wait for you and how many are working.
 - Show how many messages of a session match a search. Requires ClaudeScope 0.36.0 or later.
