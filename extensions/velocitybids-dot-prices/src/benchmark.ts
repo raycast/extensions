@@ -22,21 +22,6 @@ const units: Record<string, string> = {
   LB: "pound",
 };
 
-const AMBIGUOUS_STATE_CODES = new Set([
-  "al",
-  "de",
-  "hi",
-  "id",
-  "in",
-  "la",
-  "ma",
-  "me",
-  "oh",
-  "ok",
-  "or",
-  "pa",
-]);
-
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -44,27 +29,18 @@ function escapeRegExp(value: string) {
 export function filterRows(rows: Benchmark[], kind: string, query: string) {
   const rawWords = query.trim().split(/\s+/).filter(Boolean);
   const states = new Set(rows.map((row) => row.code.toLowerCase()));
-  const hasUnambiguousState = rawWords.some((raw) => {
+  const hasOtherState = rawWords.some((raw) => {
     const lower = raw.toLowerCase();
-    return (
-      lower.length === 2 &&
-      states.has(lower) &&
-      !AMBIGUOUS_STATE_CODES.has(lower)
-    );
+    return lower.length === 2 && lower !== "in" && states.has(lower);
   });
 
   const tokens = rawWords.map((raw, index) => {
     const lower = raw.toLowerCase();
     const prev = rawWords[index - 1] ?? "";
-    const followsNumber = /^\d+(?:\.\d+)?$/.test(prev);
-    const isAmbiguous = AMBIGUOUS_STATE_CODES.has(lower);
-    const isStateCode =
-      lower.length === 2 &&
-      states.has(lower) &&
-      !followsNumber &&
-      (!isAmbiguous ||
-        raw === raw.toUpperCase() ||
-        (index === 0 && !hasUnambiguousState));
+    const followsDimension = /^\d{1,3}(?:\.\d+)?$/.test(prev);
+    const isInchUnit =
+      lower === "in" && (followsDimension || (raw !== "IN" && hasOtherState));
+    const isStateCode = lower.length === 2 && states.has(lower) && !isInchUnit;
     const isNumber = /^\d+$/.test(lower);
     const isYear = /^(19|20)\d{2}$/.test(lower);
     return {
