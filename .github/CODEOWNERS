@@ -494,7 +494,7 @@
 /extensions/choco                                                   @gri-i
 /extensions/choose-a-license                                        @sandypockets @Aayush9029 @muhammadrizo-y
 /extensions/chords-and-tabs                                         @BossElijah
-/extensions/chrome-profile-links                                    @H-Tadashi
+/extensions/chrome-profile-links                                    @H-Tadashi @ViGeng
 /extensions/chromium-extension-audit                                @0xdhrv
 /extensions/chronometer                                             @mandrade2
 /extensions/chuck-norris-facts                                      @jorgecortesdev
@@ -1336,7 +1336,7 @@
 /extensions/google-calendar-quickadd                                @Baguirre03 @ridemountainpig
 /extensions/google-chat                                             @SMRehan
 /extensions/google-chrome                                           @rgomezcasas @bromanko @crisboarna @rtyke @karolre @Aiee @nagauta @a-laughlin @tleo19 @Tarocch1 @rsperezn @drewbabel @haydencbarnes @pernielsentikaer @0xdhrv @xmok @hayk94 @alexi-build @os-moussao @kirill-markin @dsem @krantboy @tofrankie @dibas-np
-/extensions/google-chrome-profiles                                  @frouo @jschmidtcordeiro @NirRosh @joshcarty @smpeotn @radekcabaj @0xdhrv @masamallow @danlane @alexi-build
+/extensions/google-chrome-profiles                                  @frouo @jschmidtcordeiro @NirRosh @joshcarty @smpeotn @radekcabaj @0xdhrv @masamallow @danlane @alexi-build @ViGeng
 /extensions/google-cloud-platform-search                            @klaa97 @edomora97 @hisomura @m-gentil @0xdhrv
 /extensions/google-cloud-run                                        @BhavyaMuni
 /extensions/google-contacts                                         @aicayzer
@@ -1841,7 +1841,7 @@
 /extensions/litellm                                                 @Lp-Francois
 /extensions/literal                                                 @OkanBilal
 /extensions/litterbox                                               @0xdhrv
-/extensions/little-chrome                                           @TomPenguin
+/extensions/little-chrome                                           @TomPenguin @ViGeng
 /extensions/little-monk                                             @sebinthomas92
 /extensions/live-face-swap                                          @aloow
 /extensions/liveblocks                                              @andreaselia
