@@ -1,0 +1,99 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "slskd",
+  "title": "slskd",
+  "description": "Monitor and control slskd: chart transfer history, manage downloads and uploads, and search the Soulseek network.",
+  "icon": "extension-icon.png",
+  "author": "quorploop",
+  "license": "MIT",
+  "categories": [
+    "Media"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "soulseek",
+    "slsk",
+    "music",
+    "p2p"
+  ],
+  "commands": [
+    {
+      "name": "transfer-history",
+      "title": "Transfer History",
+      "subtitle": "slskd",
+      "description": "Chart downloads and uploads over time with totals, share ratio, and distinct peers.",
+      "mode": "view"
+    },
+    {
+      "name": "show-transfers",
+      "title": "Show Transfers",
+      "subtitle": "slskd",
+      "description": "List downloads and uploads with live progress, and cancel, retry, or clear them.",
+      "mode": "view"
+    },
+    {
+      "name": "search-soulseek",
+      "title": "Search Soulseek",
+      "subtitle": "slskd",
+      "description": "Search the Soulseek network and queue files or folders for download.",
+      "mode": "view"
+    },
+    {
+      "name": "monitor-transfers",
+      "title": "Monitor Transfers",
+      "subtitle": "slskd",
+      "description": "Show connection state and live transfer speeds in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "30s"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "baseUrl",
+      "title": "slskd URL",
+      "description": "Address of your slskd web interface, including the URL base if you configured one.",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "http://localhost:5030"
+    },
+    {
+      "name": "username",
+      "title": "Username",
+      "description": "Your slskd web interface username. If you sign in with an API key, enter any text here; it isn't used.",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "slskd"
+    },
+    {
+      "name": "secret",
+      "title": "Password or API Key",
+      "description": "Your slskd web interface password, or an API key with the readwrite role. The extension detects which one you entered.",
+      "type": "password",
+      "required": true,
+      "placeholder": "Password or API key"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
