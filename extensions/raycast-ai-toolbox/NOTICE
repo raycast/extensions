@@ -1,0 +1,65 @@
+NOTICE
+Raycast AI Toolbox
+Third-party attribution and provenance
+================================================================
+
+1. Pocket AI for Raycast  (PRIMARY BASE)
+----------------------------------------------------------------
+Portions of this project are derived from "Pocket AI" by edliuustc
+and Pocket AI contributors.
+  Project : https://github.com/edliuustc/pocket-ai-raycast
+  Commit  : d65d427b50107afd4d74c03d4651e2f289b153eb (2026-11-10)
+  License : MIT
+
+Specifically, the SSE streaming parser, request-cancel/timeout
+handling, multi-turn message construction, base-URL normalization,
+the "List-as-input" chat view, the 40ms streaming re-render throttle,
+and cross-platform action shortcuts are adapted/simplified from
+Pocket AI's `src/lib/stream.ts`, `src/lib/session.ts`,
+`src/lib/tools.ts`, `src/lib/models.ts`, and
+`src/components/tool-command.tsx`.
+
+Pocket AI is distributed under the MIT License:
+
+    MIT License
+
+    Copyright (c) 2026 edliuustc and Pocket AI contributors
+
+    Permission is hereby granted, free of charge, to any person obtaining
+    a copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be
+    included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+2. Raycast official Extensions  (REFERENCE ONLY, no copied code in V0.1)
+----------------------------------------------------------------
+The repository https://github.com/raycast/extensions is MIT licensed
+(Copyright (c) 2021 Raycast). The `chatgpt` extension was reviewed as
+a reference for the recommended secure-preference schema (password
+`apiKey`, `useStream`, custom `apiEndpoint`). No source files were
+copied in V0.1; if future versions copy code, that code remains under
+the MIT License with this notice.
+
+3. Raycast All AI  (IDEAS ONLY, NOT COPIED)
+----------------------------------------------------------------
+https://github.com/Hyatzy/raycast-all-ai declares "MIT" in its
+package.json but ships NO LICENSE FILE. Under copyright law, the
+absence of a license means "all rights reserved", so NO code from this
+repository was copied. Only non-copyrightable factual knowledge was
+referenced (DeepSeek base URL shape, the `reasoning_content` delta
+field, and auth-header options), and those features were independently
+implemented from scratch.
+
+4. DeepSeek
+----------------------------------------------------------------
+DeepSeek is an external API accessed with the user's own API key.
+This project is not affiliated with or endorsed by DeepSeek.

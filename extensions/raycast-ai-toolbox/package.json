@@ -1,0 +1,118 @@
+{
+  "name": "raycast-ai-toolbox",
+  "title": "Raycast AI Toolbox",
+  "description": "Lightweight DeepSeek AI chat in Raycast, powered by your own API key. No Raycast Pro, no built-in AI.",
+  "icon": "icon.png",
+  "author": "idxc",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/idxc/raycast-ai-toolbox.git"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "commands": [
+    {
+      "name": "chat",
+      "title": "AI Chat",
+      "subtitle": "Raycast AI Toolbox",
+      "description": "Stream a multi-turn chat from DeepSeek (or any OpenAI-compatible endpoint).",
+      "mode": "view"
+    },
+    {
+      "name": "configure",
+      "title": "Configure Provider",
+      "subtitle": "Raycast AI Toolbox",
+      "description": "Set the DeepSeek API key, base URL, model, and other options.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "title": "DeepSeek API Key",
+      "description": "Your provider API key. Stored securely by Raycast preferences; never written to source, local files, or chat history.",
+      "required": true
+    },
+    {
+      "name": "baseUrl",
+      "type": "textfield",
+      "title": "Base URL",
+      "description": "OpenAI-compatible base URL. Default is DeepSeek. Use the /v1 form (e.g. https://api.deepseek.com/v1).",
+      "required": false,
+      "default": "https://api.deepseek.com/v1"
+    },
+    {
+      "name": "model",
+      "type": "textfield",
+      "title": "Model ID",
+      "description": "The exact model id to send, e.g. deepseek-chat or deepseek-reasoner. Do not assume deprecated ids still work.",
+      "required": true
+    },
+    {
+      "name": "temperature",
+      "type": "textfield",
+      "title": "Temperature (optional)",
+      "description": "Sampling temperature between 0 and 2. Leave empty to use the provider default.",
+      "required": false
+    },
+    {
+      "name": "systemPrompt",
+      "type": "textfield",
+      "title": "System Prompt (optional)",
+      "description": "Instructions prepended to every conversation.",
+      "required": false
+    },
+    {
+      "name": "maxContext",
+      "type": "textfield",
+      "title": "Max Context Turns",
+      "description": "How many previous Q/A turns to send for context. Default 10.",
+      "required": false,
+      "default": "10"
+    },
+    {
+      "name": "timeout",
+      "type": "textfield",
+      "title": "Request Timeout (seconds)",
+      "description": "Abort a request after this many seconds. Default 120.",
+      "required": false,
+      "default": "120"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "lint:eslint": "eslint src tests",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test --test-timeout=10000 tests/*.test.ts",
+    "smoke": "node --import tsx scripts/smoke.ts",
+    "smoke:probe": "node --import tsx scripts/smoke.ts --no-auth"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.10.1",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.22.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

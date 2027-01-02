@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+*.log
+.DS_Store
+.raycast-id.json
+# real-provider smoke secrets — never commit
+.smoke.env
+.env
