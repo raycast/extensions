@@ -81,9 +81,9 @@ export default function IconsCommand() {
         onAction={async () => {
           const iconPath = variant === "mini" ? "20/solid" : `24/${variant}`;
           const template = preferences.importTemplate
-            .replace("%icon_name%", `${toUpperCamelCase(icon)}Icon`)
-            .replace("%library%", "react")
-            .replace("%icon_path%", iconPath);
+            .replaceAll("%icon_name%", `${toUpperCamelCase(icon)}Icon`)
+            .replaceAll("%library%", "react")
+            .replaceAll("%icon_path%", iconPath);
 
           await Clipboard.paste(template);
           await showHUD(`✏️ Pasted "${icon}" (${variant}) to your frontmost application.`);
@@ -98,9 +98,9 @@ export default function IconsCommand() {
         onAction={async () => {
           const iconPath = variant === "mini" ? "20/solid" : `24/${variant}`;
           const template = preferences.importTemplate
-            .replace("%icon_name%", `${toUpperCamelCase(icon)}Icon`)
-            .replace("%library%", "vue")
-            .replace("%icon_path%", iconPath);
+            .replaceAll("%icon_name%", `${toUpperCamelCase(icon)}Icon`)
+            .replaceAll("%library%", "vue")
+            .replaceAll("%icon_path%", iconPath);
 
           await Clipboard.paste(template);
           await showHUD(`✏️ Pasted "${icon}" (${variant}) to your frontmost application.`);
@@ -147,9 +147,9 @@ export default function IconsCommand() {
     copyReactImport: (variant: "outline" | "solid" | "mini", icon: string) => {
       const iconPath = variant === "mini" ? "20/solid" : `24/${variant}`;
       const template = preferences.importTemplate
-        .replace("%icon_name%", `${toUpperCamelCase(icon)}Icon`)
-        .replace("%library%", "react")
-        .replace("%icon_path%", iconPath);
+        .replaceAll("%icon_name%", `${toUpperCamelCase(icon)}Icon`)
+        .replaceAll("%library%", "react")
+        .replaceAll("%icon_path%", iconPath);
 
       return (
         <Action.CopyToClipboard
@@ -163,9 +163,9 @@ export default function IconsCommand() {
     copyVueImport: (variant: "outline" | "solid" | "mini", icon: string) => {
       const iconPath = variant === "mini" ? "20/solid" : `24/${variant}`;
       const template = preferences.importTemplate
-        .replace("%icon_name%", `${toUpperCamelCase(icon)}Icon`)
-        .replace("%library%", "vue")
-        .replace("%icon_path%", iconPath);
+        .replaceAll("%icon_name%", `${toUpperCamelCase(icon)}Icon`)
+        .replaceAll("%library%", "vue")
+        .replaceAll("%icon_path%", iconPath);
 
       return (
         <Action.CopyToClipboard
