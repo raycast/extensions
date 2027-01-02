@@ -1,5 +1,11 @@
 # Model Context Protocol Registry Changelog
 
+## [Add OpenFigma, OpenDesign and Apple Docs 2.0 MCP Servers] - {PR_MERGE_DATE}
+
+- Add OpenFigma to the community registry: read and edit the files open in the Figma desktop app, through its own plugin. Local stdio server, no API key.
+- Add OpenDesign to the community registry: find ready-made UI components and Swift packages and compare them side by side. Local stdio server, searches work offline.
+- Add Apple Docs 2.0 to the community registry: search and read Apple's developer documentation and check Swift files for outdated APIs. Local stdio server, eight read-only tools.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
