@@ -9,9 +9,10 @@ by the publishers of JW Library.
 ## Requirements
 
 - Raycast on macOS.
-- [JW Library for Mac](https://apps.apple.com/us/app/jw-library/id672417831?platform=mac),
-  which currently requires macOS 13 or later and an Apple M1 chip or later.
-- Downloaded JW Library publications for publication and chapter searches.
+- The current Tauri version of JW Library for Mac, tested with 26.12.1 on macOS 15 or later.
+  Keep `JW Library.app` in `/Applications` or `~/Applications`. The extension uses only this version’s data.
+- Download the publications you want to search, including the German meeting workbook
+  and study edition of The Watchtower for meeting shortcuts.
 
 **Bible reference names and abbreviations are currently German.** Publication
 links preserve the language of the installed edition. Meetings and index searches
@@ -23,7 +24,7 @@ currently target German content.
 - Open this week’s German meeting material (`m`, `meeting`, `meetings`)
 - Search specific index publications (`s keyword`)
 - Search and open JW Library bookmarks (`b` or `b keyword`)
-- Browse publication chapters by folder symbol (`it_X kingdom`)
+- Browse publication chapters by publication code (`it_X Königreich`)
 - Discover Bible books and publications by typing part of a name
 - Open publication results directly in JW Library with Enter; copying their search text remains available
 
@@ -33,7 +34,10 @@ Select a publication result and press **⌘Enter**, or choose **Browse Chapters*
 from the action panel (**⌘K**). Select a chapter and press **Enter** to open it in
 JW Library.
 
-You can also enter a chapter number or part of its title directly:
+Number searches use recognized German and English chapter and lesson labels.
+For other languages or unnumbered sections, browse the list or search by title.
+
+Examples include the following searches.
 
 - `rr_X`: browse all documents in the book, including its front matter.
 - `rr_X 3`: show chapter 3.
@@ -41,7 +45,7 @@ You can also enter a chapter number or part of its title directly:
 - `rr_X anbeten`: search chapter titles.
 
 If several editions share a short symbol, select an edition from the choices
-shown, or use its full folder name, such as `rr_X`.
+shown, or use its full publication code, such as `rr_X`.
 
 ## Setup
 
@@ -50,7 +54,11 @@ shown, or use its full folder name, such as `rr_X`.
 3. Leave **JW Library Container UUID** empty to try automatic discovery. If
    discovery fails, open the extension's preferences from its action panel and
    enter the UUID matching:
-   `~/Library/Containers/<UUID>/Data/Library/Publications`.
+   `~/Library/Containers/<UUID>/Data/Library/Application Support/org.jw.jwlibrary/data/central/central.db`.
+
+**Open in JW Library** sends an HTTPS link directly to the Mac app. **Copy Link**
+copies a shareable link such as `https://www.jw.org/finder?bible=45008028`.
+Other apps may open copied links in a browser.
 
 No login or API key is required. The extension uses macOS's bundled
 `/usr/bin/sqlite3`; users do not need to install a separate database tool.
@@ -76,12 +84,10 @@ search field. On a publication, **Enter** opens it and **⌘Enter** browses chap
 
 - **No publications found:** open JW Library and download a publication first.
   Check the Container UUID preference if automatic discovery fails. Bible links still work.
-  If the current German workbook or study issue is unavailable, the meeting
-  shortcut selects the Meetings tab in JW Library. The shortcut uses your Mac’s local date.
-- **Open Meetings Tab in JW Library** is also available from the meeting result’s
-  action menu. It uses System Events to select the English or German tab and may
-  require Accessibility and Automation permissions for Raycast. JW Library may
-  remember a previously selected week. If the tab is blank, restart JW Library.
+- **Missing meeting material** — The shortcut uses your Mac’s local date. Download the
+  workbook or study issue covering this week in German, then press **⌘R**.
+- **Missing bookmarks** — Open the desired profile in JW Library, then refresh.
+  The extension reads only the active profile.
 - **Data could not be read:** check macOS permissions for Raycast and verify that
   the selected container belongs to JW Library. Local app data formats may change
   between JW Library versions.

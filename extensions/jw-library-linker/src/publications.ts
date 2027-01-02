@@ -1,3 +1,4 @@
+import { finder } from "./finder";
 import { normalizeText } from "./search";
 
 export type Publication = {
@@ -5,6 +6,8 @@ export type Publication = {
   name: string;
   symbol: string;
   fileName: string;
+  locale?: string;
+  directDocument?: string;
   language?: number;
   icon?: string;
   issueId?: number;
@@ -13,14 +16,16 @@ export type Publication = {
 
 export function getPublicationLink(publication: Publication): string {
   const [folderSymbol, locale] = publication.folderName.split("_");
+  if (publication.directDocument)
+    return getDocumentLink(publication.directDocument, publication.locale || locale || "X");
   const symbol = publication.issueId
     ? publication.undatedSymbol || folderSymbol || publication.symbol
     : publication.symbol || folderSymbol;
-  const params = new URLSearchParams({ wtlocale: locale || "X", pub: symbol });
+  const params = new URLSearchParams({ wtlocale: publication.locale || locale || "X", pub: symbol });
   if (publication.issueId) {
     params.set("issue", String(publication.issueId));
   }
-  return `jwlibrary:///finder?${params.toString()}`;
+  return finder(params);
 }
 
 export function getDocumentLink(documentId: string | number, locale = "X", paragraph?: number | null): string {
@@ -28,7 +33,7 @@ export function getDocumentLink(documentId: string | number, locale = "X", parag
   if (paragraph !== null && paragraph !== undefined) {
     params.set("par", String(paragraph));
   }
-  return `jwlibrary:///finder?${params.toString()}`;
+  return finder(params);
 }
 
 export function buildPublicationItems(publications: Publication[]) {
@@ -81,7 +86,7 @@ export function buildChapterResults(
       subtitle: publication.name,
       icon: publication.icon,
       url: chapter.mepsDocumentId
-        ? getDocumentLink(chapter.mepsDocumentId, publication.folderName.split("_")[1] || "X")
+        ? getDocumentLink(chapter.mepsDocumentId, publication.locale || publication.folderName.split("_")[1] || "X")
         : getPublicationLink(publication),
     }));
 }

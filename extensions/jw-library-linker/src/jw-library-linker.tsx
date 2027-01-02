@@ -5,12 +5,11 @@ import {
   getPreferenceValues,
   Icon,
   List,
-  open,
   openExtensionPreferences,
   type Image,
   Keyboard,
 } from "@raycast/api";
-import { runAppleScript, showFailureToast, usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { BIBLE_BOOKS_DE, type BibleBook } from "./bible-books";
 import {
@@ -26,11 +25,19 @@ import {
   type ChapterSearchOptions,
   type Publication,
 } from "./publications";
-import { SELECT_MEETINGS_TAB } from "./meeting-tab";
+import { finder, openFinder } from "./finder";
 import { resolveMeeting } from "./meetings";
 import { bookmarkDestination } from "./bookmarks";
 import { readSnapshotPage } from "./pagination";
-import { clearLibraryCache, isCancellation, loadLibrary, queryBookmarks, queryChapters, type Library } from "./library";
+import {
+  activeBookmarks,
+  clearLibraryCache,
+  isCancellation,
+  loadLibrary,
+  queryBookmarks,
+  queryChapters,
+  type Library,
+} from "./library";
 
 type ResultItem = {
   id: string;
@@ -55,22 +62,11 @@ const PAGE_SIZE = 100;
 
 async function openInJWLibrary(url: string): Promise<void> {
   try {
-    await open(url);
+    await openFinder(url);
   } catch (error) {
     await showFailureToast(error, {
       title: "Could not open JW Library",
-      message: "Make sure JW Library is installed, then try again.",
-    });
-  }
-}
-
-async function openMeetingsTab(): Promise<void> {
-  try {
-    await runAppleScript(SELECT_MEETINGS_TAB);
-  } catch (error) {
-    await showFailureToast(error, {
-      title: "Could not select Meetings",
-      message: "Select Meetings in JW Library or check Raycast’s Accessibility and Automation permissions.",
+      message: "Install the current JW Library in Applications and try again.",
     });
   }
 }
@@ -96,7 +92,7 @@ function toBibleItem(query: string): ResultItem[] {
   const chapter = String(parsed.chapter).padStart(3, "0");
   const verse = String(parsed.verseStart).padStart(3, "0");
   const endVerse = parsed.verseEnd === null ? "" : `-${book}${chapter}${String(parsed.verseEnd).padStart(3, "0")}`;
-  const url = `jwlibrary:///finder?bible=${book}${chapter}${verse}${endVerse}`;
+  const url = finder(new URLSearchParams({ bible: `${book}${chapter}${verse}${endVerse}` }));
   const display = `${parsed.book.longName} ${parsed.chapter}:${parsed.verseStart}${parsed.verseEnd ? `-${parsed.verseEnd}` : ""}`;
   return [{ id: `bible-${query}`, title: `Open ${display}`, subtitle: url, url, icon: Icon.Book }];
 }
@@ -171,8 +167,8 @@ async function chapterItems(
   signal: AbortSignal,
   options: ChapterSearchOptions & { includeEmptyMessage?: boolean } = {},
 ): Promise<ResultItem[]> {
-  if (!library.publicationsPath) return [];
-  const chapters = await queryChapters(library.publicationsPath, publication, signal);
+  if (!library.centralDb) return [];
+  const chapters = await queryChapters(library.centralDb, publication, signal);
   const items = buildChapterResults(publication, chapters, filter, options).map((item) => ({
     ...item,
     icon: item.icon ?? Icon.Document,
@@ -208,17 +204,20 @@ async function buildResults(query: string, library: Library | null, signal: Abor
     ];
   if (!library) return [];
   if (/^b(?:\s|$)/i.test(query)) {
-    if (!library.bookmarksDbPath)
+    if (!library.centralDb)
+      return [errorItem(new Error("Open JW Library and check the container UUID and Raycast permissions."))];
+    const bookmarksDbPath = await activeBookmarks(library.centralDb, signal);
+    if (!bookmarksDbPath)
       return [
         {
           id: "bookmarks-missing",
           title: "Bookmark database not found",
-          subtitle: "Open JW Library, create a bookmark, then refresh. Check the container preference if needed.",
+          subtitle: "Open the active profile in JW Library and refresh after it finishes loading.",
           icon: Icon.ExclamationMark,
         },
       ];
     const term = normalizeText(query.slice(1));
-    const rows = await queryBookmarks(library.bookmarksDbPath, signal);
+    const rows = await queryBookmarks(bookmarksDbPath, signal);
     const colors = [
       Color.Red,
       Color.Orange,
@@ -254,12 +253,13 @@ async function buildResults(query: string, library: Library | null, signal: Abor
           },
         ];
   }
-  if (!library.publicationsPath)
+  if (!library.centralDb || !library.publications.length)
     return [
       {
         id: "missing-publications",
         title: "No local publications found",
-        subtitle: "Download a publication in JW Library, then refresh. Bible and meeting links remain available.",
+        subtitle:
+          "Open the current JW Library, download a publication and refresh. Check the container UUID if needed.",
         icon: Icon.ExclamationMark,
       },
       ...buildGeneralSearch(query, library.publications),
@@ -354,22 +354,10 @@ export default function Command() {
           const result = await readSnapshotPage(
             page,
             cursor,
-            async () => {
-              const items =
-                input.failure && !input.independent && !MEETINGS_ALIASES.has(normalizeText(input.query))
-                  ? [errorItem(new Error(input.failure)), ...buildGeneralSearch(input.query, [])]
-                  : await buildResults(input.query, input.library, signal);
-              const warnings: ResultItem[] =
-                input.independent || input.query
-                  ? []
-                  : (input.library?.warnings ?? []).map((warning, index) => ({
-                      id: `warning-${index}`,
-                      title: "Some publications could not be loaded",
-                      subtitle: warning,
-                      icon: Icon.ExclamationMark,
-                    }));
-              return [...items, ...warnings];
-            },
+            async () =>
+              input.failure && !input.independent
+                ? [errorItem(new Error(input.failure)), ...buildGeneralSearch(input.query, [])]
+                : buildResults(input.query, input.library, signal),
             PAGE_SIZE,
           );
           signal.throwIfAborted();
@@ -438,9 +426,7 @@ export default function Command() {
         description={
           loading
             ? "Reading local publication metadata."
-            : library?.warnings.length
-              ? "No titles match. Some downloads are incomplete; refresh after they finish, or try another search."
-              : "Try a Bible reference, publication title, 'b' for bookmarks, or 'm' for meetings."
+            : "Try a Bible reference, publication title, 'b' for bookmarks, or 'm' for meetings."
         }
         actions={
           <ActionPanel>
@@ -461,9 +447,6 @@ export default function Command() {
               <ActionPanel>
                 {url ? (
                   <Action title="Open in JW Library" icon={Icon.Book} onAction={() => openInJWLibrary(url)} />
-                ) : null}
-                {item.id === "meetings" ? (
-                  <Action title="Open Meetings Tab in JW Library" icon={Icon.Calendar} onAction={openMeetingsTab} />
                 ) : null}
                 {fill ? (
                   <Action title="Use in Search" icon={Icon.MagnifyingGlass} onAction={() => setSearchText(fill)} />
