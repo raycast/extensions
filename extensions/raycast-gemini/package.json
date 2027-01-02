@@ -3,7 +3,7 @@
   "name": "raycast-gemini",
   "title": "Google Gemini",
   "description": "Ask Google Gemini questions, chat with Gemini models, ask about your screen or selected text, and summarize, translate or rewrite text.",
-  "icon": "gemini-icon.png",
+  "icon": "icon.png",
   "author": "EvanZhouDev",
   "contributors": [
     "ridemountainpig",
@@ -13,7 +13,8 @@
     "DanielPFitzsimmons",
     "aleksishere",
     "sayaka",
-    "shanto462"
+    "shanto462",
+    "tofrankie"
   ],
   "categories": [
     "Productivity",
