@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "google-review-link",
   "title": "Google Review Link Generator",
-  "description": "Generate a direct Google write-a-review link and scannable QR code from a Google Place ID or business name.",
+  "description": "Generate a direct Google write-a-review link and QR code from a Google Place ID. A business name only opens a Google Maps search, not the review form.",
   "icon": "command-icon.png",
   "author": "tokino",
   "categories": [
@@ -18,12 +18,13 @@
     {
       "name": "generate-review-link",
       "title": "Generate Google Review Link",
-      "description": "Build a Google review URL and QR code from a Google Place ID or business name",
+      "description": "Build a direct Google review link and QR code from a Place ID; a business name only opens Google Maps search",
       "mode": "view"
     }
   ],
   "dependencies": {
     "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.2.0",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {

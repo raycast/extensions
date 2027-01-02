@@ -8,6 +8,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import QRCode from "qrcode";
 import { useState } from "react";
 
@@ -150,11 +151,7 @@ export default function Command() {
         />,
       );
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to generate QR code",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: "Failed to generate QR code" });
     } finally {
       setIsLoading(false);
     }

@@ -1,6 +1,6 @@
 # Google Review Link Generator
 
-Generate a direct Google write-a-review link and a scannable QR code from a Google Place ID or business name right inside Raycast.
+A Google Place ID gives a direct Google write-a-review link and a scannable QR code right inside Raycast; a business name only opens a Google Maps search.
 
 ## Features
 
