@@ -22,6 +22,7 @@ import {
 } from "../hooks/useTaskCache";
 import { fetchWidgetSnapshot } from "../hooks/useWidgetData";
 import getCalendarsTool from "../tools/get-calendars";
+import updateTaskTool from "../tools/update-task";
 import { TaskFilterState, TweekCalendar, TweekTask } from "../types";
 import {
   classifyWidgetError,
@@ -811,6 +812,51 @@ describe("useTaskCache", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("caches and reports the downgraded color when updateTaskTool falls back on a Free account", async () => {
+    vi.restoreAllMocks();
+    invalidateTaskCache();
+
+    setCachedDatedTasks("cal_1", "2026-09-26", "2026-09-26", [
+      {
+        id: "t_upd",
+        calendarId: "cal_1",
+        text: "Task",
+        done: false,
+        date: "2026-09-26",
+        color: "pink",
+      },
+    ]);
+
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => {
+        calls += 1;
+        if (calls === 1) {
+          return new Response(
+            JSON.stringify({
+              message: "Upgrade required: paid plan color",
+            }),
+            { status: 400 },
+          );
+        }
+        return new Response("{}", { status: 200 });
+      }),
+    );
+
+    const res = await updateTaskTool({
+      taskId: "t_upd",
+      color: "cornflower",
+    });
+
+    expect(calls).toBe(2);
+    expect(res.downgraded).toBe(true);
+    expect(res.color).toBe("blank");
+    expect(
+      getCachedDatedTasks("cal_1", "2026-09-26", "2026-09-26")?.tasks[0].color,
+    ).toBe("blank");
   });
 });
 
