@@ -1,5 +1,16 @@
 # Is It Alive? Changelog
 
+## [Google Workspace, Google Search, and Regions] - {PR_MERGE_DATE}
+
+- Add the Google Workspace (google.com/appsstatus/dashboard) and Google Search (status.search.google.com) dashboards
+- Fix incident.io component names that showed as raw IDs, and list the components by status page group
+- Show Cloudflare data centers as one row per continent, with the affected locations and 90-day history
+- Filter Railway incidents and components by monitored regions
+- List components by status page group for Statuspage and Railway sites
+- Add a "Show Incident" action that shows all updates of an active incident for Statuspage and Railway sites
+- Show days without data as unknown instead of operational, and do not calculate uptime from them
+- Fix Railway status pages: include grouped components, and read the live status and severity from active incidents
+
 ## [Rootly, Datadog, and Faster Refresh] - 2026-10-22
 
 - Add Rootly status pages (e.g. status.mistral.ai) through `/api/v1/status.json`

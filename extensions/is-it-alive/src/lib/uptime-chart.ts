@@ -8,7 +8,11 @@ const LEVEL_COLOR: Record<DayStatus["level"], string> = {
   unknown: "#6e7681",
 };
 
-export function calcUptimePercent(days: DayStatus[]): number {
+/** Undefined when any day is unknown: a grey day is neither up nor down. */
+export function calcUptimePercent(days: DayStatus[]): number | undefined {
+  if (days.some((d) => d.level === "unknown")) {
+    return undefined;
+  }
   if (days.length === 0) {
     return 100;
   }
@@ -29,7 +33,7 @@ export function resolveUptimePercent(
     return null;
   }
 
-  return calcUptimePercent(days);
+  return calcUptimePercent(days) ?? null;
 }
 
 export function averageComponentUptime(
@@ -62,7 +66,13 @@ export function averageComponentUptime(
 function aggregatePageDayLevel(
   levels: DayStatus["level"][],
 ): DayStatus["level"] {
-  const affected = levels.filter((level) => level !== "operational").length;
+  if (levels.every((level) => level === "unknown")) {
+    return "unknown";
+  }
+
+  const affected = levels.filter(
+    (level) => level !== "operational" && level !== "unknown",
+  ).length;
   const ratio = affected / levels.length;
 
   if (ratio === 0) {

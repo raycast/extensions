@@ -1,6 +1,6 @@
 import type { SiteProvider } from "@/types";
 
-export type CloudProvider = "aws";
+export type CloudProvider = "aws" | "railway";
 
 const AWS_REGIONS = [
   "af-south-1",
@@ -37,14 +37,44 @@ const AWS_REGIONS = [
   "us-west-2",
 ] as const;
 
+/** Railway status page names for its deployment regions. */
+const RAILWAY_REGIONS = [
+  "US East (Virginia, USA)",
+  "US West (California, USA)",
+  "EU West (Amsterdam, Netherlands)",
+  "Southeast Asia (Singapore)",
+] as const;
+
 const REGION_CATALOG: Record<CloudProvider, readonly string[]> = {
   aws: AWS_REGIONS,
+  railway: RAILWAY_REGIONS,
 };
 
 export function cloudProviderFromSiteProvider(
   provider: SiteProvider,
 ): CloudProvider | null {
-  return provider === "aws" ? "aws" : null;
+  switch (provider) {
+    case "aws":
+    case "railway":
+      return provider;
+    case "statuspage":
+    case "incidentio":
+    case "betterstack":
+    case "instatus":
+    case "checkly":
+    case "rss":
+    case "heroku":
+    case "salesforce":
+    case "uptimecom":
+    case "googlecloud":
+    case "aistudio":
+    case "outagedeck":
+    case "onlineornot":
+    case "firehydrant":
+    case "rootly":
+    case "datadog":
+      return null;
+  }
 }
 
 export function getRegionCatalog(provider: CloudProvider): string[] {
@@ -91,4 +121,24 @@ export function resolveCatalogRegions(
   }
 
   return [...resolved];
+}
+
+/**
+ * Regions of status page components, from the component name or its group name.
+ * Empty when any component has no region, so region filters treat the item as
+ * global and keep it.
+ */
+export function regionsOfComponents(
+  provider: CloudProvider,
+  components: Array<{ name: string; groupName?: string | null }>,
+): string[] {
+  const regions = components.map(
+    ({ name, groupName }) =>
+      catalogRegionFromKey(provider, name) ??
+      (groupName ? catalogRegionFromKey(provider, groupName) : undefined),
+  );
+
+  return regions.every((region): region is string => region !== undefined)
+    ? [...new Set(regions)]
+    : [];
 }

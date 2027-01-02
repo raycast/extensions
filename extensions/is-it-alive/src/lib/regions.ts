@@ -10,11 +10,10 @@ import {
   resolveCatalogRegions,
 } from "@/lib/region-catalog";
 import { overallDescription } from "@/lib/snapshot-text";
-import { buildPageHistoryFromComponents } from "@/lib/uptime-chart";
-
-export function isCloudProvider(provider: SiteProvider): boolean {
-  return provider === "aws";
-}
+import {
+  averageComponentUptime,
+  buildPageHistoryFromComponents,
+} from "@/lib/uptime-chart";
 
 export function regionKeysMatch(a: string, b: string): boolean {
   return normalizeRegionLookupKey(a) === normalizeRegionLookupKey(b);
@@ -126,6 +125,7 @@ export function applyRegionFilter(
     indicator,
     overallDescription: overallDescription(indicator, incidents.length),
     historyDays: buildPageHistoryFromComponents(components),
+    uptimePercent: averageComponentUptime(components),
     regionFilter: {
       monitored,
       hiddenIncidents: snapshot.incidents.length - incidents.length,

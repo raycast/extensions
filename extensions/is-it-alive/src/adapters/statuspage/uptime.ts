@@ -2,6 +2,7 @@ import type { DayStatus } from "@/types";
 import { fetchJson } from "@/lib/fetch-json";
 import type {
   StatuspageComponentUptime,
+  StatuspageStatusTimeline,
   StatuspageUptimeDay,
   StatuspageUptimeShowcase,
 } from "@/adapters/statuspage/types";
@@ -42,6 +43,20 @@ export async function fetchStatuspageUptime(
   }
 
   return uptime;
+}
+
+/** Pages without the showcase may publish this instead (Cloudflare). */
+export async function fetchStatusTimeline(
+  origin: string,
+): Promise<StatuspageStatusTimeline["result"]["days"] | null> {
+  try {
+    const timeline = await fetchJson<StatuspageStatusTimeline>(
+      `${origin}/api/v3/status-timeline`,
+    );
+    return timeline.result.days;
+  } catch {
+    return null;
+  }
 }
 
 export function dayLevelFromUptimeDay(

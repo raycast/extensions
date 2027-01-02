@@ -55,23 +55,47 @@ export function componentStatusLabel(
   }
 }
 
+export function componentStatusColor(
+  status: ComponentStatusValue | string,
+): Color {
+  switch (status) {
+    case "operational":
+      return Color.Green;
+    case "degraded_performance":
+      return Color.Yellow;
+    case "partial_outage":
+      return Color.Orange;
+    case "major_outage":
+    case "full_outage":
+      return Color.Red;
+    case "under_maintenance":
+      return Color.Blue;
+    default:
+      return Color.SecondaryText;
+  }
+}
+
+function componentStatusIcon(status: ComponentStatusValue | string): Icon {
+  switch (status) {
+    case "operational":
+      return Icon.CheckCircle;
+    case "degraded_performance":
+    case "partial_outage":
+    case "under_maintenance":
+      return Icon.Warning;
+    case "major_outage":
+    case "full_outage":
+      return Icon.XMarkCircle;
+    default:
+      return Icon.QuestionMark;
+  }
+}
+
 export function componentStatusListIcon(
   status: ComponentStatusValue | string,
 ): Image.ImageLike {
-  switch (status) {
-    case "operational":
-      return { source: Icon.CheckCircle, tintColor: Color.Green };
-    case "degraded_performance":
-      return { source: Icon.Warning, tintColor: Color.Yellow };
-    case "partial_outage":
-      return { source: Icon.Warning, tintColor: Color.Orange };
-    case "major_outage":
-      return { source: Icon.XMarkCircle, tintColor: Color.Red };
-    case "full_outage":
-      return { source: Icon.XMarkCircle, tintColor: Color.Red };
-    case "under_maintenance":
-      return { source: Icon.Warning, tintColor: Color.Blue };
-    default:
-      return { source: Icon.QuestionMark, tintColor: Color.SecondaryText };
-  }
+  return {
+    source: componentStatusIcon(status),
+    tintColor: componentStatusColor(status),
+  };
 }

@@ -16,3 +16,5 @@ compiled_raycast_rust
 .pnpm-store
 
 .idea
+
+/.claude/stuff

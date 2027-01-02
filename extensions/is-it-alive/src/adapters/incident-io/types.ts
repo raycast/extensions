@@ -48,6 +48,25 @@ export interface IncidentIoIncident {
   updates?: IncidentIoIncidentUpdate[];
 }
 
+export interface IncidentIoStructureComponent {
+  component_id: string;
+  name: string;
+}
+
+/** `/proxy/{host}` */
+export interface IncidentIoPageResponse {
+  summary: {
+    name: string;
+    structure: {
+      /** Each item has exactly one of the two keys. */
+      items: Array<{
+        component?: IncidentIoStructureComponent;
+        group?: { name: string; components: IncidentIoStructureComponent[] };
+      }>;
+    };
+  };
+}
+
 export interface ComponentImpactsResponse {
   incident_links: IncidentIoIncidentLink[];
   component_impacts: IncidentIoComponentImpact[];
