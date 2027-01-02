@@ -3,6 +3,9 @@
 # dependencies
 /node_modules
 
+# Keep lockfile in this repo (overrides ~/.gitignore_global)
+!package-lock.json
+
 # Raycast specific files
 raycast-env.d.ts
 .raycast-swift-build
