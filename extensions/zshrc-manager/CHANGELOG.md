@@ -1,5 +1,13 @@
 # Changelog
 
+## [Exact-line targeting and duplicate disambiguation] - {PR_MERGE_DATE}
+
+### Fixed
+
+- **Same-section duplicates can now be edited or deleted directly:** aliases and exports carry their exact physical line number and file revision across Aliases, Exports, Home search, and Recently Managed, so editing or deleting either of two same-name definitions in the same section updates the selected row cleanly
+- **Unsupported definitions never touch namesakes elsewhere:** editing or deleting a line whose syntax cannot be rewritten safely (such as a quoted value containing `#`) fails closed on that exact line instead of falling back to another section
+- **Stale edits abort safely and offer a chooser when matches remain:** if `~/.zshrc` changed on disk since a list or edit form opened (including while a confirmation prompt was open), saves and deletes abort without writing and push a disambiguation chooser when matching definitions still exist (with secret export values masked by default)
+
 ## [Restore function visibility, shell-safe quoting, and guarded sources] - {PR_MERGE_DATE}
 
 ### Fixed

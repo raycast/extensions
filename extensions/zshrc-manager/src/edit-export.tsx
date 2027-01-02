@@ -11,6 +11,10 @@ interface EditExportProps {
   sectionLabel?: string;
   /** 0-based instance of the section label for duplicate labels */
   sectionOccurrence?: number | undefined;
+  /** Exact 1-based physical line number of the export in the file */
+  lineNumber?: number | undefined;
+  /** SHA-256 content revision when the export was loaded */
+  fileRevision?: string | undefined;
   /** Callback when export is saved */
   onSave?: () => void;
 }
@@ -62,6 +66,8 @@ export default function EditExport({
   existingValue,
   sectionLabel,
   sectionOccurrence,
+  lineNumber,
+  fileRevision,
   onSave,
 }: EditExportProps) {
   return (
@@ -70,6 +76,8 @@ export default function EditExport({
       existingValue={existingValue}
       sectionLabel={sectionLabel}
       sectionOccurrence={sectionOccurrence}
+      lineNumber={lineNumber}
+      fileRevision={fileRevision}
       onSave={onSave}
       config={exportConfig}
     />

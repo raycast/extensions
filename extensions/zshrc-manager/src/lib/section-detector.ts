@@ -6,7 +6,12 @@
  */
 
 import { PARSING_CONSTANTS, getSectionFormatsInOrder } from "../constants";
-import { createConditionalState, detectHeredocOpeners, multilineArrayInteriorLines } from "./pattern-registry";
+import {
+  createConditionalState,
+  detectHeredocOpeners,
+  multilineArrayInteriorLines,
+  nonExecutableLineNumbers,
+} from "./pattern-registry";
 
 import type { SectionMarkerType } from "../types/enums";
 
@@ -158,15 +163,24 @@ export function analyzeSectionMarkers(content: string): SectionMarker[] {
     functionLevel: 0,
   };
 
-  // Lines inside a multi-line array or function body are never section markers
-  // — comments like `## Inner` inside a function must not register as headers.
-  const arrayInterior = multilineArrayInteriorLines(content);
+  // Lines inside a multi-line array, here-document, multiline quote, command
+  // substitution, or function body are never top-level section markers.
+  const { heredocLines, arrayInterior, quoteContinuationLines, subshellInteriorLines } =
+    nonExecutableLineNumbers(content);
   const fnInterior = functionBodyInteriorLines(lines, arrayInterior);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (line && !arrayInterior.has(i + 1) && !fnInterior.has(i + 1)) {
-      const marker = detectSectionMarker(line, i + 1);
+    const lineNum = i + 1;
+    if (
+      line &&
+      !heredocLines.has(lineNum) &&
+      !quoteContinuationLines.has(lineNum) &&
+      !subshellInteriorLines.has(lineNum) &&
+      !arrayInterior.has(lineNum) &&
+      !fnInterior.has(lineNum)
+    ) {
+      const marker = detectSectionMarker(line, lineNum);
 
       if (marker) {
         markers.push(marker);
@@ -511,10 +525,8 @@ export function functionBodyInteriorLines(lines: readonly string[], arrayInterio
         pendingLines = [];
       }
     }
-    if (!startedInQuote && quoteState.quote === null && quoteState.subshells.length === 0) {
-      const opened = detectHeredocOpeners(line.trim(), heredocState);
-      if (opened.length > 0) heredocState.heredocs.push(...opened);
-    }
+    const opened = detectHeredocOpeners(line.trim(), heredocState);
+    if (opened.length > 0) heredocState.heredocs.push(...opened);
   }
   return interior;
 }
@@ -540,20 +552,31 @@ export function findSectionBounds(
   const lines = content.split(/\r?\n/);
   let sectionStartLine: number | null = null;
   let sectionEndLine: number | null = null;
-  const arrayInterior = multilineArrayInteriorLines(content);
+  const { heredocLines, arrayInterior, quoteContinuationLines, subshellInteriorLines } =
+    nonExecutableLineNumbers(content);
   const fnInterior = functionBodyInteriorLines(lines, arrayInterior);
 
   // Find the section start
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (!line || arrayInterior.has(i + 1) || fnInterior.has(i + 1)) continue;
-    const marker = detectSectionMarker(line, i + 1);
+    const lineNum = i + 1;
+    if (
+      !line ||
+      heredocLines.has(lineNum) ||
+      quoteContinuationLines.has(lineNum) ||
+      subshellInteriorLines.has(lineNum) ||
+      arrayInterior.has(lineNum) ||
+      fnInterior.has(lineNum)
+    ) {
+      continue;
+    }
+    const marker = detectSectionMarker(line, lineNum);
 
     if (marker && marker.name === sectionLabel) {
       // Found the section start (ignore function_start so a shell function
       // sharing a section name never redirects insertion into its body).
       if (["custom_start", "dashed_start", "bracketed", "hash", "labeled"].includes(marker.type)) {
-        sectionStartLine = i + 1;
+        sectionStartLine = lineNum;
         break;
       }
     }
@@ -566,8 +589,18 @@ export function findSectionBounds(
   // Find the section end (next section start or end marker)
   for (let i = sectionStartLine; i < lines.length; i++) {
     const line = lines[i];
-    if (!line || arrayInterior.has(i + 1) || fnInterior.has(i + 1)) continue;
-    const marker = detectSectionMarker(line, i + 1);
+    const lineNum = i + 1;
+    if (
+      !line ||
+      heredocLines.has(lineNum) ||
+      quoteContinuationLines.has(lineNum) ||
+      subshellInteriorLines.has(lineNum) ||
+      arrayInterior.has(lineNum) ||
+      fnInterior.has(lineNum)
+    ) {
+      continue;
+    }
+    const marker = detectSectionMarker(line, lineNum);
 
     if (marker) {
       // Check if it's an end marker for this section

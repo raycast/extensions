@@ -28,6 +28,22 @@ export function parseAliases(
 }
 
 /**
+ * Parses aliases from zshrc content, preserving each alias's 1-based line
+ * number within `content` for exact-line edit and delete targeting.
+ */
+export function parseAliasesWithLocation(
+  content: string,
+  conditionalState?: ConditionalState,
+): ReadonlyArray<{ name: string; command: string; line: number; conditionalBranch?: string | undefined }> {
+  return extractEntries(content, conditionalState).aliases.map(({ name, command, line, conditionalBranch }) => ({
+    name,
+    command,
+    line,
+    ...(conditionalBranch ? { conditionalBranch } : {}),
+  }));
+}
+
+/**
  * Parses exports from zshrc content
  * @param content The raw content to parse
  * @returns Array of export objects with variable and value
@@ -39,6 +55,22 @@ export function parseExports(
   return extractEntries(content, conditionalState).exports.map(({ variable, value, conditionalBranch }) => ({
     variable,
     value,
+    ...(conditionalBranch ? { conditionalBranch } : {}),
+  }));
+}
+
+/**
+ * Parses exports from zshrc content, preserving each export's 1-based line
+ * number within `content` for exact-line edit and delete targeting.
+ */
+export function parseExportsWithLocation(
+  content: string,
+  conditionalState?: ConditionalState,
+): ReadonlyArray<{ variable: string; value: string; line: number; conditionalBranch?: string | undefined }> {
+  return extractEntries(content, conditionalState).exports.map(({ variable, value, line, conditionalBranch }) => ({
+    variable,
+    value,
+    line,
     ...(conditionalBranch ? { conditionalBranch } : {}),
   }));
 }

@@ -1,11 +1,12 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import type { ReactElement } from "react";
-import { parseAliases } from "./utils/parsers";
+import { parseAliasesWithLocation } from "./utils/parsers";
 import { truncateValueMiddle } from "./utils/formatters";
 import EditAlias, { aliasConfig } from "./edit-alias";
 import { MODERN_COLORS } from "./constants";
 import { ListViewController, type FilterableItem, type ItemWarning } from "./lib/list-view-controller";
 import { deleteItem } from "./lib/delete-item";
+import { DisambiguateTargetView } from "./lib/disambiguate";
 import { findShadowedExecutable } from "./lib/resolve";
 import { SharedActionsSection } from "./lib/shared-actions";
 import { shellQuoteSingle } from "./utils/shell-escape";
@@ -65,6 +66,8 @@ export function generateAliasWarning(alias: AliasItem, allAliases: AliasItem[]):
  * Aliases management command for zshrc content
  */
 export default function Aliases({ searchBarAccessory }: AliasesProps) {
+  const { push } = useNavigation();
+
   return (
     <ListViewController<AliasItem>
       commandName="Aliases"
@@ -74,7 +77,7 @@ export default function Aliases({ searchBarAccessory }: AliasesProps) {
       tintColor={MODERN_COLORS.success}
       itemType="alias"
       itemTypePlural="aliases"
-      parser={parseAliases}
+      parser={parseAliasesWithLocation}
       searchFields={["name", "command", "section"]}
       searchBarAccessory={searchBarAccessory}
       warningGenerator={generateAliasWarning}
@@ -164,6 +167,8 @@ Aliases are shortcuts that allow you to run longer commands with shorter names. 
                   existingCommand={alias.command}
                   sectionLabel={alias.section}
                   sectionOccurrence={alias._sectionOccurrence}
+                  lineNumber={alias.lineNumber}
+                  fileRevision={alias.fileRevision}
                   onSave={() => {
                     visitItem?.(alias);
                     refresh();
@@ -173,10 +178,45 @@ Aliases are shortcuts that allow you to run longer commands with shorter names. 
               deleteTitle: "Delete Alias",
               onDelete: async () => {
                 try {
-                  await deleteItem(alias.name, aliasConfig, false, alias.section, alias._sectionOccurrence);
-                  refresh();
+                  const deleted = await deleteItem(
+                    alias.name,
+                    aliasConfig,
+                    false,
+                    alias.section,
+                    alias._sectionOccurrence,
+                    {
+                      lineNumber: alias.lineNumber,
+                      expectedRevision: alias.fileRevision,
+                      onDisambiguate: (ctx) => {
+                        refresh();
+                        push(
+                          <DisambiguateTargetView
+                            title={`Choose Alias to Delete: ${alias.name}`}
+                            actionLabel="Delete This Alias"
+                            destructive={true}
+                            reason={ctx.reason}
+                            itemName={alias.name}
+                            itemType="alias"
+                            candidates={ctx.candidates}
+                            freshRevision={ctx.freshRevision}
+                            onRefresh={refresh}
+                            onSelect={async (candidate, freshRevision) => {
+                              const ok = await deleteItem(alias.name, aliasConfig, true, candidate.section, 0, {
+                                lineNumber: candidate.lineNumber,
+                                expectedRevision: freshRevision,
+                                suppressErrorToast: true,
+                              });
+                              if (ok) refresh();
+                            }}
+                          />,
+                        );
+                      },
+                    },
+                  );
+                  if (deleted) refresh();
                 } catch {
-                  // Error already shown in deleteItem
+                  // Refresh in case the failure was a stale file revision
+                  refresh();
                 }
               },
               copyName: alias.name,

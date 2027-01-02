@@ -11,6 +11,10 @@ interface EditAliasProps {
   sectionLabel?: string;
   /** 0-based instance of the section label for duplicate labels */
   sectionOccurrence?: number | undefined;
+  /** Exact 1-based physical line number of the alias in the file */
+  lineNumber?: number | undefined;
+  /** SHA-256 content revision when the alias was loaded */
+  fileRevision?: string | undefined;
   /** Callback when alias is saved */
   onSave?: () => void;
 }
@@ -66,6 +70,8 @@ export default function EditAlias({
   existingCommand,
   sectionLabel,
   sectionOccurrence,
+  lineNumber,
+  fileRevision,
   onSave,
 }: EditAliasProps) {
   return (
@@ -74,6 +80,8 @@ export default function EditAlias({
       existingValue={existingCommand}
       sectionLabel={sectionLabel}
       sectionOccurrence={sectionOccurrence}
+      lineNumber={lineNumber}
+      fileRevision={fileRevision}
       onSave={onSave}
       config={aliasConfig}
     />

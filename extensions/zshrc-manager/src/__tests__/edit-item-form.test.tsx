@@ -163,8 +163,10 @@ describe("EditItemForm", () => {
     expect(written).toContain("# --- Fresh --- #\nalias gl='git log'");
   });
 
-  it("ambiguous duplicates surface the fail-closed error instead of writing", async () => {
+  it("ambiguous duplicates push the disambiguation chooser instead of writing", async () => {
     const dup = ["# Section: Tools", "alias gg='one'", "alias gg='two'"].join("\n");
+    const push = vi.fn();
+    vi.mocked(useNavigation).mockReturnValue({ pop: vi.fn(), push });
     mockReadRaw.mockResolvedValue(dup);
     render(
       <EditItemForm
@@ -178,10 +180,7 @@ describe("EditItemForm", () => {
     await submit({ key: "gg", value: "three", section: "Tools", newSectionName: "" });
 
     expect(mockWrite).not.toHaveBeenCalled();
-    expect(vi.mocked(showFailureToast)).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({ message: expect.stringContaining("Multiple definitions") }),
-    );
+    expect(push).toHaveBeenCalledTimes(1);
   });
 
   it("write-verification mismatch surfaces an error", async () => {

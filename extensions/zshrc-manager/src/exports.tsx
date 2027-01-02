@@ -1,11 +1,12 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { useCallback, useState, type ReactElement } from "react";
-import { parseExports } from "./utils/parsers";
+import { parseExportsWithLocation } from "./utils/parsers";
 import { truncateValueMiddle } from "./utils/formatters";
 import EditExport, { exportConfig } from "./edit-export";
 import { MODERN_COLORS } from "./constants";
 import { ListViewController, type FilterableItem, type ItemWarning } from "./lib/list-view-controller";
 import { deleteItem } from "./lib/delete-item";
+import { DisambiguateTargetView } from "./lib/disambiguate";
 import { SharedActionsSection } from "./lib/shared-actions";
 import { isSecretName, maskValue, searchableValue } from "./utils/secrets";
 import { stripSurroundingQuotes } from "./utils/shell-escape";
@@ -75,11 +76,14 @@ export function generateExportWarning(exportItem: ExportItem, allExports: Export
  * Exports management command for zshrc content
  */
 export default function Exports({ searchBarAccessory }: ExportsProps) {
+  const { push } = useNavigation();
   const [revealedVars, setRevealedVars] = useState<ReadonlySet<string>>(new Set());
 
-  // Reveal state is keyed by identity, not name, so revealing one PATH-like
-  // duplicate does not reveal its namesakes in other sections
-  const revealKey = (exportItem: ExportItem): string => `${exportItem.variable}:${exportItem._sectionOccurrence ?? 0}`;
+  // Reveal state is keyed by identity (including lineNumber and fileRevision),
+  // so revealing one duplicate secret does not reveal its namesakes and any
+  // file revision change automatically re-masks revealed values.
+  const revealKey = (exportItem: ExportItem): string =>
+    `${exportItem.fileRevision ?? ""}:${exportItem.variable}:${exportItem._sectionOccurrence ?? 0}:${exportItem.lineNumber ?? exportItem._stableId ?? 0}`;
 
   const toggleReveal = (key: string) => {
     setRevealedVars((prev) => {
@@ -112,7 +116,7 @@ export default function Exports({ searchBarAccessory }: ExportsProps) {
       tintColor={MODERN_COLORS.primary}
       itemType="export"
       itemTypePlural="exports"
-      parser={parseExports}
+      parser={parseExportsWithLocation}
       searchFields={["variable", "searchableValue", "section"]}
       postProcessItems={useCallback(
         (items: ExportItem[]) =>
@@ -200,22 +204,60 @@ Exports are environment variables that configure your shell environment and are 
                   existingValue={exportItem.value}
                   sectionLabel={exportItem.section}
                   sectionOccurrence={exportItem._sectionOccurrence}
+                  lineNumber={exportItem.lineNumber}
+                  fileRevision={exportItem.fileRevision}
                   onSave={refresh}
                 />
               ),
               deleteTitle: "Delete Export",
               onDelete: async () => {
                 try {
-                  await deleteItem(
+                  const deleted = await deleteItem(
                     exportItem.variable,
                     exportConfig,
                     false,
                     exportItem.section,
                     exportItem._sectionOccurrence,
+                    {
+                      lineNumber: exportItem.lineNumber,
+                      expectedRevision: exportItem.fileRevision,
+                      onDisambiguate: (ctx) => {
+                        refresh();
+                        push(
+                          <DisambiguateTargetView
+                            title={`Choose Export to Delete: ${exportItem.variable}`}
+                            actionLabel="Delete This Export"
+                            destructive={true}
+                            reason={ctx.reason}
+                            itemName={exportItem.variable}
+                            itemType="export"
+                            candidates={ctx.candidates}
+                            freshRevision={ctx.freshRevision}
+                            onRefresh={refresh}
+                            onSelect={async (candidate, freshRevision) => {
+                              const ok = await deleteItem(
+                                exportItem.variable,
+                                exportConfig,
+                                true,
+                                candidate.section,
+                                0,
+                                {
+                                  lineNumber: candidate.lineNumber,
+                                  expectedRevision: freshRevision,
+                                  suppressErrorToast: true,
+                                },
+                              );
+                              if (ok) refresh();
+                            }}
+                          />,
+                        );
+                      },
+                    },
                   );
-                  refresh();
+                  if (deleted) refresh();
                 } catch {
-                  // Error already shown in deleteItem
+                  // Refresh in case the failure was a stale file revision
+                  refresh();
                 }
               },
               copyName: exportItem.variable,

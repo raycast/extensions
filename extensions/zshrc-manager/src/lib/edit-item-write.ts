@@ -9,7 +9,13 @@
  */
 
 import { detectSectionMarker, findSectionBounds } from "./section-detector";
-import { replaceFirstScoped, splitLinesPreservingEol, type ScopedReplaceFailure } from "./scoped-replace";
+import {
+  replaceFirstScoped,
+  splitLinesPreservingEol,
+  type ExactTarget,
+  type ScopedCandidate,
+  type ScopedReplaceFailure,
+} from "./scoped-replace";
 
 /**
  * Configuration for EditItemForm component
@@ -45,6 +51,30 @@ export interface EditItemConfig {
   itemTypeCapitalized: string;
 }
 
+/**
+ * Structured error thrown when a scoped write refuses to guess or detects a
+ * stale file revision. Carries live candidates and current revision so UI
+ * callers can push a disambiguation chooser instead of dead-ending.
+ */
+export class ScopedTargetError extends Error {
+  readonly reason: ScopedReplaceFailure | undefined;
+  readonly candidates: readonly ScopedCandidate[];
+  readonly currentRevision: string | undefined;
+
+  constructor(
+    reason: ScopedReplaceFailure | undefined,
+    message: string,
+    candidates: readonly ScopedCandidate[] = [],
+    currentRevision?: string,
+  ) {
+    super(message);
+    this.name = "ScopedTargetError";
+    this.reason = reason;
+    this.candidates = candidates;
+    this.currentRevision = currentRevision;
+  }
+}
+
 /** Error message for a scoped replacement that refused to guess */
 export function scopedFailureMessage(
   reason: ScopedReplaceFailure | undefined,
@@ -54,6 +84,8 @@ export function scopedFailureMessage(
   switch (reason) {
     case "ambiguous":
       return `Multiple definitions of "${key}" exist and the selected one could not be identified — edit ~/.zshrc directly`;
+    case "stale":
+      return `Your zshrc file changed on disk since "${key}" was loaded — go back, refresh, and try again`;
     case "unsupported":
       return `The definition of "${key}" uses a format this extension cannot rewrite safely — edit ~/.zshrc directly`;
     default:
@@ -140,21 +172,38 @@ export interface ComputeUpdateParams {
   originalSection?: string | undefined;
   /** 0-based instance of the original section label */
   sectionOccurrence?: number | undefined;
+  /** Exact 1-based physical line number of the definition being edited */
+  lineNumber?: number | undefined;
+  /** Expected SHA-256 content revision when the item was loaded */
+  expectedRevision?: string | undefined;
 }
 
 /**
  * Computes the file content a save would write.
  *
- * Pure: reads nothing, writes nothing. Throws an Error carrying the
- * user-facing message when the existing definition cannot be resolved
- * unambiguously (see `replaceFirstScoped`).
+ * Pure: reads nothing, writes nothing. Throws a ScopedTargetError carrying the
+ * user-facing message (and live candidates when stale or ambiguous) when the
+ * existing definition cannot be resolved unambiguously.
  */
 export function computeUpdatedContent(zshrcContent: string, params: ComputeUpdateParams): string {
-  const { config, key, value, targetSection, isEditing, existingKey, originalSection, sectionOccurrence } = params;
+  const {
+    config,
+    key,
+    value,
+    targetSection,
+    isEditing,
+    existingKey,
+    originalSection,
+    sectionOccurrence,
+    lineNumber,
+    expectedRevision,
+  } = params;
 
   if (isEditing && existingKey) {
     const pattern = config.generatePattern(existingKey);
     const sectionChanged = originalSection !== targetSection;
+    const exactTarget: ExactTarget | undefined =
+      lineNumber !== undefined || expectedRevision !== undefined ? { lineNumber, expectedRevision } : undefined;
 
     if (sectionChanged) {
       // Moving to a different section — remove from the old location
@@ -167,9 +216,15 @@ export function computeUpdatedContent(zshrcContent: string, params: ComputeUpdat
         () => "",
         (line) => config.matchesDisplayLine(line, existingKey),
         sectionOccurrence ?? 0,
+        exactTarget,
       );
       if (!removal.found) {
-        throw new Error(scopedFailureMessage(removal.reason, config.itemTypeCapitalized, existingKey));
+        throw new ScopedTargetError(
+          removal.reason,
+          scopedFailureMessage(removal.reason, config.itemTypeCapitalized, existingKey),
+          removal.candidates,
+          removal.currentRevision,
+        );
       }
       return insertIntoSection(removal.content, targetSection, config.generateLine(key, value));
     }
@@ -182,9 +237,15 @@ export function computeUpdatedContent(zshrcContent: string, params: ComputeUpdat
       preservingReplacer(pattern, config.generateReplacement(key, value)),
       (line) => config.matchesDisplayLine(line, existingKey),
       sectionOccurrence ?? 0,
+      exactTarget,
     );
     if (!update.found) {
-      throw new Error(scopedFailureMessage(update.reason, config.itemTypeCapitalized, existingKey));
+      throw new ScopedTargetError(
+        update.reason,
+        scopedFailureMessage(update.reason, config.itemTypeCapitalized, existingKey),
+        update.candidates,
+        update.currentRevision,
+      );
     }
     return update.content;
   }
@@ -199,14 +260,20 @@ export interface ComputeDeleteParams {
   existingKey: string;
   sectionLabel?: string | undefined;
   sectionOccurrence?: number | undefined;
+  /** Exact 1-based physical line number of the definition being deleted */
+  lineNumber?: number | undefined;
+  /** Expected SHA-256 content revision when the item was loaded */
+  expectedRevision?: string | undefined;
 }
 
 /**
- * Computes the file content a delete would write. Pure; throws with the
- * user-facing message when the definition cannot be resolved.
+ * Computes the file content a delete would write. Pure; throws ScopedTargetError
+ * with the user-facing message when the definition cannot be resolved.
  */
 export function computeDeletedContent(zshrcContent: string, params: ComputeDeleteParams): string {
-  const { config, existingKey, sectionLabel, sectionOccurrence } = params;
+  const { config, existingKey, sectionLabel, sectionOccurrence, lineNumber, expectedRevision } = params;
+  const exactTarget: ExactTarget | undefined =
+    lineNumber !== undefined || expectedRevision !== undefined ? { lineNumber, expectedRevision } : undefined;
   const removal = replaceFirstScoped(
     zshrcContent,
     sectionLabel,
@@ -214,9 +281,15 @@ export function computeDeletedContent(zshrcContent: string, params: ComputeDelet
     () => "",
     (line) => config.matchesDisplayLine(line, existingKey),
     sectionOccurrence ?? 0,
+    exactTarget,
   );
   if (!removal.found) {
-    throw new Error(scopedFailureMessage(removal.reason, config.itemTypeCapitalized, existingKey));
+    throw new ScopedTargetError(
+      removal.reason,
+      scopedFailureMessage(removal.reason, config.itemTypeCapitalized, existingKey),
+      removal.candidates,
+      removal.currentRevision,
+    );
   }
   return removal.content;
 }

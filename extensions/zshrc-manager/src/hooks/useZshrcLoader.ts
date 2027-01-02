@@ -30,6 +30,13 @@ interface UseZshrcLoaderResult {
 }
 
 /**
+ * Cache-key version for `useCachedPromise`. Bumping this invalidates any
+ * pre-upgrade cached `LogicalSection` payloads that lacked `lineMap` and
+ * `revision` identity metadata.
+ */
+const SECTION_CACHE_VERSION = "v2-exact-line";
+
+/**
  * Hook for loading and managing zshrc sections
  *
  * @param commandName Human-readable name of the command (e.g., "Aliases", "Exports")
@@ -37,11 +44,12 @@ interface UseZshrcLoaderResult {
  */
 export function useZshrcLoader(commandName: string): UseZshrcLoaderResult {
   const { data, isLoading, error, revalidate } = useCachedPromise(
-    async () => {
+    async (cacheVersion: string) => {
+      void cacheVersion;
       const content = await readZshrcFile();
       return toLogicalSections(content);
     },
-    [],
+    [SECTION_CACHE_VERSION],
     {
       keepPreviousData: true,
       onError: (err: Error) => {

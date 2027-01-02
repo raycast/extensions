@@ -6,7 +6,7 @@
  */
 
 import { homedir } from "node:os";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { open, readFile, stat, rename, unlink, access, copyFile, chmod } from "node:fs/promises";
 import { getPreferenceValues, confirmAlert, Alert } from "@raycast/api";
 import { FILE_CONSTANTS, ERROR_MESSAGES } from "../constants";
@@ -347,14 +347,67 @@ async function stageFileCopyExclusive(sourcePath: string, targetPath: string, mo
   }
 }
 
+const pathWriteLocks = new Map<string, Promise<void>>();
+
+/**
+ * Serializes in-process writes and restores targeting the same canonical path
+ * so concurrent guarded saves with the same `expectedRevision` never both pass
+ * `verifyExpectedRevision` before either renames into place.
+ */
+async function withPathWriteLock<T>(canonicalPath: string, task: () => Promise<T>): Promise<T> {
+  const previous = pathWriteLocks.get(canonicalPath) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = previous.then(() => current);
+  pathWriteLocks.set(canonicalPath, chained);
+
+  await previous;
+  try {
+    return await task();
+  } finally {
+    release();
+    if (pathWriteLocks.get(canonicalPath) === chained) {
+      pathWriteLocks.delete(canonicalPath);
+    }
+  }
+}
+
+async function verifyExpectedRevision(filePath: string, expectedRevision: string, displayPath: string): Promise<void> {
+  let liveContent: string | null = null;
+  try {
+    liveContent = await readFile(filePath, { encoding: "utf8" });
+  } catch (readErr) {
+    if ((readErr as NodeJS.ErrnoException)?.code !== "ENOENT") {
+      throw readErr;
+    }
+  }
+  const liveRevision = liveContent === null ? null : createHash("sha256").update(liveContent, "utf8").digest("hex");
+  if (liveRevision !== expectedRevision) {
+    const msg = "Your zshrc file changed on disk while saving — go back, refresh, and try again";
+    throw new WriteError(displayPath, new Error(msg), msg);
+  }
+}
+
 /**
  * Atomically writes `content` (UTF-8 string or raw bytes) to `targetPath` via
  * an exclusively opened temp file (`"wx"`), preserving exact permissions via
- * `fchmod` and cleaning up our owned temp file if writing or renaming fails.
+ * `fchmod` and cleaning up our owned temp file if writing, revision check, or
+ * renaming fails.
  */
-async function atomicWriteFile(targetPath: string, content: string | Buffer, mode: number): Promise<void> {
+async function atomicWriteFile(
+  targetPath: string,
+  content: string | Buffer,
+  mode: number,
+  expectedRevision?: string,
+  displayPath?: string,
+): Promise<void> {
   const tmpPath = await stageExclusiveTempFile(targetPath, content, mode);
   try {
+    if (expectedRevision !== undefined) {
+      await verifyExpectedRevision(targetPath, expectedRevision, displayPath ?? targetPath);
+    }
     await rename(tmpPath, targetPath);
   } catch (error) {
     // Remove only the exclusive temp file created above (never a user file)
@@ -875,16 +928,27 @@ export async function deleteBackup(): Promise<void> {
   }
 }
 
+/** Optional guards for `writeZshrcFile` */
+export interface WriteZshrcOptions {
+  /**
+   * Expected SHA-256 content revision of the file before writing. Rechecked
+   * right before creating the backup and renaming so external edits made while
+   * awaiting a confirmation dialog abort cleanly without overwriting disk.
+   */
+  expectedRevision?: string | undefined;
+}
+
 /**
  * Writes content to the zshrc file with enhanced error handling and validation.
  * Creates a backup of the existing file before writing.
  *
  * @param content The content to write to the file
+ * @param options Optional write guards (such as `expectedRevision`)
  * @returns Promise resolving when the write operation completes
  * @throws {PermissionError} When file write access is denied
  * @throws {WriteError} When file writing fails for other reasons
  */
-export async function writeZshrcFile(content: string): Promise<void> {
+export async function writeZshrcFile(content: string, options?: WriteZshrcOptions): Promise<void> {
   const zshrcPath = getZshrcPath();
   log.zsh.info(`Writing to zshrc file: ${zshrcPath} (${content.length} chars)`);
 
@@ -922,23 +986,35 @@ export async function writeZshrcFile(content: string): Promise<void> {
       effectivePath = rechecked.canonicalPath;
     }
 
-    // Create byte-exact backup of existing file before writing
-    log.zsh.debug("Creating backup before write");
-    await createBackup(effectivePath);
-
-    // Determine target mode (preserve if file exists on effective path)
-    let targetMode = 0o600;
-    try {
-      const st = await stat(effectivePath);
-      if (st?.mode !== undefined) {
-        targetMode = st.mode & 0o777;
+    // Serialize verification, backup, and atomic rename per canonical path so
+    // two concurrent saves with the same `expectedRevision` never both pass
+    // verification and silently discard one update.
+    await withPathWriteLock(effectivePath, async () => {
+      // Recheck expected content revision right before backup (so `.bak` is never
+      // clobbered on a stale write) AND again inside `atomicWriteFile` right
+      // before the final rename (closing the post-backup TOCTOU window).
+      if (options?.expectedRevision !== undefined) {
+        await verifyExpectedRevision(effectivePath, options.expectedRevision, zshrcPath);
       }
-    } catch {
-      // file may not exist yet; keep default
-    }
 
-    // Exclusive atomic write on the effective path with cleanup on failure
-    await atomicWriteFile(effectivePath, content, targetMode);
+      // Create byte-exact backup of existing file before writing
+      log.zsh.debug("Creating backup before write");
+      await createBackup(effectivePath);
+
+      // Determine target mode (preserve if file exists on effective path)
+      let targetMode = 0o600;
+      try {
+        const st = await stat(effectivePath);
+        if (st?.mode !== undefined) {
+          targetMode = st.mode & 0o777;
+        }
+      } catch {
+        // file may not exist yet; keep default
+      }
+
+      // Exclusive atomic write on the effective path with pre-rename revision guard and cleanup on failure
+      await atomicWriteFile(effectivePath, content, targetMode, options?.expectedRevision, zshrcPath);
+    });
     log.zsh.info(`Successfully wrote zshrc file: ${effectivePath}`);
   } catch (error) {
     // Re-throw our custom errors as-is; cancellation is a user decision, not a failure

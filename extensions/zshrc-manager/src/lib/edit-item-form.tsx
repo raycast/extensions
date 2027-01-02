@@ -1,15 +1,21 @@
 import { Form, ActionPanel, Action, Icon, showToast, Toast, useNavigation, confirmAlert, Alert } from "@raycast/api";
 import { useForm, showFailureToast } from "@raycast/utils";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { readZshrcFileRaw, writeZshrcFile, checkZshrcAccess, getZshrcPath, readZshrcFile } from "./zsh";
 import { clearCache } from "./cache";
-import { toLogicalSections } from "./parse-zshrc";
+import { computeContentRevision, toLogicalSections } from "./parse-zshrc";
 import { saveToHistory } from "./history";
 import { log } from "../utils/logger";
 import { validateStructure } from "../utils/validation";
 import { SaveCancelledError, getUserFriendlyErrorMessage } from "../utils/errors";
-import { computeDeletedContent, computeUpdatedContent, type EditItemConfig } from "./edit-item-write";
+import {
+  computeDeletedContent,
+  computeUpdatedContent,
+  ScopedTargetError,
+  type EditItemConfig,
+} from "./edit-item-write";
 import { DiffPreviewView } from "./edit-item-preview";
+import { DisambiguateTargetView } from "./disambiguate";
 
 // Re-exported so existing callers keep importing the config type from here
 export type { EditItemConfig } from "./edit-item-write";
@@ -23,6 +29,10 @@ interface EditItemFormProps {
   sectionLabel?: string | undefined;
   /** 0-based instance of the section label when the same label appears more than once */
   sectionOccurrence?: number | undefined;
+  /** Exact 1-based physical line number of the definition being edited */
+  lineNumber?: number | undefined;
+  /** SHA-256 content revision when the item was loaded */
+  fileRevision?: string | undefined;
   /** Callback when item is saved */
   onSave?: (() => void) | undefined;
   /** Configuration for the form */
@@ -41,7 +51,7 @@ async function persistAndVerify(
   historyLabel: string,
   logContext: string,
 ): Promise<void> {
-  await writeZshrcFile(updatedContent);
+  await writeZshrcFile(updatedContent, { expectedRevision: computeContentRevision(previousContent) });
   clearCache(getZshrcPath());
   const verify = await readZshrcFileRaw();
   if (verify !== updatedContent) {
@@ -75,15 +85,18 @@ export default function EditItemForm({
   existingValue,
   sectionLabel,
   sectionOccurrence,
+  lineNumber,
+  fileRevision,
   onSave,
   config,
 }: EditItemFormProps) {
-  const { pop } = useNavigation();
+  const { pop, push } = useNavigation();
   const isEditing = !!existingKey;
   // Initialize sections with sectionLabel if it exists to avoid dropdown value mismatch
   const [sections, setSections] = useState<string[]>(sectionLabel ? [sectionLabel] : []);
   const [isLoadingSections, setIsLoadingSections] = useState(true);
   const [readOnlyReason, setReadOnlyReason] = useState<string | null>(null);
+  const isSubmittingRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -138,120 +151,180 @@ export default function EditItemForm({
       newSectionName: "",
     },
     onSubmit: async (values) => {
-      const key = values.key?.trim() || "";
-      const value = values.value?.trim() || "";
-      const selectedSection = values.section?.trim() || "Uncategorized";
-      const newSectionName = values.newSectionName?.trim() || "";
+      if (isSubmittingRef.current) return;
+      isSubmittingRef.current = true;
+      try {
+        const key = values.key?.trim() || "";
+        const value = values.value?.trim() || "";
+        const selectedSection = values.section?.trim() || "Uncategorized";
+        const newSectionName = values.newSectionName?.trim() || "";
 
-      if (!key || !value) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Validation Error",
-          message: `Both ${config.keyLabel.toLowerCase()} and ${config.valueLabel.toLowerCase()} are required`,
-        });
-        return;
-      }
-
-      // Validate structural integrity
-      const validation = validateStructure(value);
-      if (validation.warnings.length > 0) {
-        const confirmed = await confirmAlert({
-          title: "Structural Warnings Detected",
-          message: `The following potential issues were found:\n\n${validation.warnings.map((w) => `• ${w}`).join("\n")}\n\nDo you want to save anyway?`,
-          primaryAction: {
-            title: "Save Anyway",
-            style: Alert.ActionStyle.Default,
-          },
-          dismissAction: {
-            title: "Cancel",
-          },
-        });
-
-        if (!confirmed) {
-          return;
-        }
-      }
-
-      // Determine the actual section to use
-      let targetSection: string;
-      if (selectedSection === "New Section") {
-        if (!newSectionName) {
+        if (!key || !value) {
           await showToast({
             style: Toast.Style.Failure,
             title: "Validation Error",
-            message: "Please provide a name for the new section",
+            message: `Both ${config.keyLabel.toLowerCase()} and ${config.valueLabel.toLowerCase()} are required`,
           });
           return;
         }
-        targetSection = newSectionName;
-      } else {
-        targetSection = selectedSection;
-      }
 
-      try {
-        const zshrcContent = await readZshrcFileRaw();
-        const updatedContent = computeUpdatedContent(zshrcContent, {
-          config,
-          key,
-          value,
-          targetSection,
-          isEditing,
-          existingKey,
-          originalSection: sectionLabel,
-          sectionOccurrence,
-        });
-
-        if (isEditing) {
-          const moved = sectionLabel !== targetSection;
-          log.edit.info(
-            moved
-              ? `Updating ${config.itemType} "${key}" and moving to section "${targetSection}"`
-              : `Updating ${config.itemType} "${key}" in place`,
-          );
-          await persistAndVerify(
-            updatedContent,
-            zshrcContent,
-            moved
-              ? `Update ${config.itemType} "${key}" (move to ${targetSection})`
-              : `Update ${config.itemType} "${key}"`,
-            `${config.itemType} "${key}"`,
-          );
-          log.edit.info(`Successfully updated ${config.itemType} "${key}"`);
-
-          await showToast({
-            style: Toast.Style.Success,
-            title: `${config.itemTypeCapitalized} Updated`,
-            message: moved
-              ? `Updated ${config.itemType} "${key}" and moved to "${targetSection}"`
-              : `Updated ${config.itemType} "${key}"`,
+        // Validate structural integrity
+        const validation = validateStructure(value);
+        if (validation.warnings.length > 0) {
+          const confirmed = await confirmAlert({
+            title: "Structural Warnings Detected",
+            message: `The following potential issues were found:\n\n${validation.warnings.map((w) => `• ${w}`).join("\n")}\n\nDo you want to save anyway?`,
+            primaryAction: {
+              title: "Save Anyway",
+              style: Alert.ActionStyle.Default,
+            },
+            dismissAction: {
+              title: "Cancel",
+            },
           });
+
+          if (!confirmed) {
+            return;
+          }
+        }
+
+        // Determine the actual section to use
+        let targetSection: string;
+        if (selectedSection === "New Section") {
+          if (!newSectionName) {
+            await showToast({
+              style: Toast.Style.Failure,
+              title: "Validation Error",
+              message: "Please provide a name for the new section",
+            });
+            return;
+          }
+          targetSection = newSectionName;
         } else {
-          log.edit.info(`Adding new ${config.itemType} "${key}" to section "${targetSection}"`);
-          await persistAndVerify(
-            updatedContent,
-            zshrcContent,
-            `Add ${config.itemType} "${key}"`,
-            `new ${config.itemType} "${key}"`,
-          );
-          log.edit.info(`Successfully added ${config.itemType} "${key}"`);
+          targetSection = selectedSection;
+        }
 
-          await showToast({
-            style: Toast.Style.Success,
-            title: `${config.itemTypeCapitalized} Added`,
-            message: `Added ${config.itemType} "${key}"`,
+        const initialSection = sectionLabel || "Uncategorized";
+        const userChangedSection = selectedSection !== initialSection;
+
+        const applyUpdate = async (overrideTarget?: {
+          originalSection: string;
+          lineNumber: number;
+          expectedRevision: string;
+        }) => {
+          const zshrcContent = await readZshrcFileRaw();
+          const effectiveOriginalSection = overrideTarget?.originalSection ?? sectionLabel;
+          // When updating via the disambiguation chooser and the user did not
+          // change the Section dropdown, update the chosen line in place rather
+          // than silently moving it to the old section or creating `# --- Unlabeled --- #`.
+          const effectiveTargetSection =
+            overrideTarget && !userChangedSection ? overrideTarget.originalSection : targetSection;
+          const updatedContent = computeUpdatedContent(zshrcContent, {
+            config,
+            key,
+            value,
+            targetSection: effectiveTargetSection,
+            isEditing,
+            existingKey,
+            originalSection: effectiveOriginalSection,
+            sectionOccurrence,
+            lineNumber: overrideTarget?.lineNumber ?? lineNumber,
+            expectedRevision: overrideTarget?.expectedRevision ?? fileRevision,
+          });
+
+          if (isEditing) {
+            const moved = effectiveOriginalSection !== effectiveTargetSection;
+            log.edit.info(
+              moved
+                ? `Updating ${config.itemType} "${key}" and moving to section "${effectiveTargetSection}"`
+                : `Updating ${config.itemType} "${key}" in place`,
+            );
+            await persistAndVerify(
+              updatedContent,
+              zshrcContent,
+              moved
+                ? `Update ${config.itemType} "${key}" (move to ${effectiveTargetSection})`
+                : `Update ${config.itemType} "${key}"`,
+              `${config.itemType} "${key}"`,
+            );
+            log.edit.info(`Successfully updated ${config.itemType} "${key}"`);
+
+            await showToast({
+              style: Toast.Style.Success,
+              title: `${config.itemTypeCapitalized} Updated`,
+              message: moved
+                ? `Updated ${config.itemType} "${key}" and moved to "${effectiveTargetSection}"`
+                : `Updated ${config.itemType} "${key}"`,
+            });
+          } else {
+            log.edit.info(`Adding new ${config.itemType} "${key}" to section "${effectiveTargetSection}"`);
+            await persistAndVerify(
+              updatedContent,
+              zshrcContent,
+              `Add ${config.itemType} "${key}"`,
+              `new ${config.itemType} "${key}"`,
+            );
+            log.edit.info(`Successfully added ${config.itemType} "${key}"`);
+
+            await showToast({
+              style: Toast.Style.Success,
+              title: `${config.itemTypeCapitalized} Added`,
+              message: `Added ${config.itemType} "${key}"`,
+            });
+          }
+
+          onSave?.();
+          pop();
+        };
+
+        try {
+          await applyUpdate();
+        } catch (error) {
+          if (error instanceof SaveCancelledError) {
+            return; // user cancelled from the validation dialog — stay on the form
+          }
+          if (
+            isEditing &&
+            existingKey &&
+            error instanceof ScopedTargetError &&
+            (error.reason === "ambiguous" || error.reason === "stale") &&
+            error.candidates.length > 0 &&
+            error.currentRevision
+          ) {
+            if (error.reason === "stale") {
+              onSave?.();
+            }
+            push(
+              <DisambiguateTargetView
+                title={`Choose ${config.itemTypeCapitalized} to Update: ${existingKey}`}
+                actionLabel={`Update This ${config.itemTypeCapitalized}`}
+                reason={error.reason}
+                itemName={existingKey}
+                itemType={config.itemType === "export" ? "export" : "alias"}
+                candidates={error.candidates}
+                freshRevision={error.currentRevision}
+                onRefresh={onSave}
+                onSelect={async (candidate, freshRevision) => {
+                  await applyUpdate({
+                    originalSection: candidate.section,
+                    lineNumber: candidate.lineNumber,
+                    expectedRevision: freshRevision,
+                  });
+                }}
+              />,
+            );
+            return;
+          }
+          if (error instanceof ScopedTargetError && error.reason === "stale") {
+            onSave?.();
+          }
+          await showFailureToast(error, {
+            title: "Error",
+            message: getUserFriendlyErrorMessage(error),
           });
         }
-
-        onSave?.();
-        pop();
-      } catch (error) {
-        if (error instanceof SaveCancelledError) {
-          return; // user cancelled from the validation dialog — stay on the form
-        }
-        await showFailureToast(error, {
-          title: "Error",
-          message: getUserFriendlyErrorMessage(error),
-        });
+      } finally {
+        isSubmittingRef.current = false;
       }
     },
     validation: {
@@ -272,13 +345,19 @@ export default function EditItemForm({
   const handleDelete = async () => {
     if (!isEditing || !existingKey) return;
 
-    try {
+    const applyDelete = async (overrideTarget?: {
+      sectionLabel: string;
+      lineNumber: number;
+      expectedRevision: string;
+    }) => {
       const zshrcContent = await readZshrcFileRaw();
       const updatedContent = computeDeletedContent(zshrcContent, {
         config,
         existingKey,
-        sectionLabel,
+        sectionLabel: overrideTarget?.sectionLabel ?? sectionLabel,
         sectionOccurrence,
+        lineNumber: overrideTarget?.lineNumber ?? lineNumber,
+        expectedRevision: overrideTarget?.expectedRevision ?? fileRevision,
       });
 
       log.edit.info(`Deleting ${config.itemType} "${existingKey}"`);
@@ -298,11 +377,49 @@ export default function EditItemForm({
 
       onSave?.();
       pop();
+    };
+
+    try {
+      await applyDelete();
     } catch (error) {
       if (error instanceof SaveCancelledError) {
         return;
       }
-      log.edit.error(`Failed to delete ${config.itemType}`, error);
+      if (
+        error instanceof ScopedTargetError &&
+        (error.reason === "ambiguous" || error.reason === "stale") &&
+        error.candidates.length > 0 &&
+        error.currentRevision
+      ) {
+        if (error.reason === "stale") {
+          onSave?.();
+        }
+        push(
+          <DisambiguateTargetView
+            title={`Choose ${config.itemTypeCapitalized} to Delete: ${existingKey}`}
+            actionLabel={`Delete This ${config.itemTypeCapitalized}`}
+            destructive={true}
+            reason={error.reason}
+            itemName={existingKey}
+            itemType={config.itemType === "export" ? "export" : "alias"}
+            candidates={error.candidates}
+            freshRevision={error.currentRevision}
+            onRefresh={onSave}
+            onSelect={async (candidate, freshRevision) => {
+              await applyDelete({
+                sectionLabel: candidate.section,
+                lineNumber: candidate.lineNumber,
+                expectedRevision: freshRevision,
+              });
+            }}
+          />,
+        );
+        return;
+      }
+      if (error instanceof ScopedTargetError && error.reason === "stale") {
+        onSave?.();
+      }
+      log.edit.error(`Failed to delete ${config.itemType}: ${error instanceof Error ? error.message : String(error)}`);
       await showFailureToast(error, {
         title: "Error",
         message: getUserFriendlyErrorMessage(error),
@@ -338,6 +455,8 @@ export default function EditItemForm({
               <DiffPreviewView
                 existingKey={existingKey}
                 sectionOccurrence={sectionOccurrence}
+                lineNumber={lineNumber}
+                fileRevision={fileRevision}
                 currentKey={itemProps.key.value || ""}
                 currentValue={itemProps.value.value || ""}
                 currentSection={itemProps.section.value || "Uncategorized"}
