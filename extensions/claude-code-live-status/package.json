@@ -1,0 +1,56 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "claude-code-live-status",
+  "title": "Claude Code Live Status",
+  "description": "See which Claude Code sessions need your answer, are still working or just finished, and open them from a widget.",
+  "icon": "icon.png",
+  "author": "darksoothingshadow",
+  "license": "MIT",
+  "platforms": ["macOS"],
+  "categories": ["Developer Tools", "Productivity"],
+  "commands": [],
+  "widgets": [
+    {
+      "name": "sessions",
+      "title": "Claude Code Sessions",
+      "description": "Sessions that need you first, then finished and working ones",
+      "interval": "1m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "showIdle",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Idle Sessions",
+      "label": "Show idle sessions",
+      "description": "Also list open sessions where nothing is happening."
+    },
+    {
+      "name": "configFolder",
+      "type": "textfield",
+      "required": false,
+      "title": "Claude Code Folder",
+      "placeholder": "~/.claude",
+      "description": "Change this only if you set CLAUDE_CONFIG_DIR to another folder."
+    }
+  ],
+  "dependencies": { "@raycast/api": "^2.18.1" },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "test": "esbuild tests/sessions.test.ts --bundle --platform=node --log-level=warning | node --test-reporter=spec",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
