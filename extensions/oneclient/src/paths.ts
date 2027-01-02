@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** Follows OneClient's `paths.rs`: an older install location wins over the current one. */
 function configDir() {
   const windows = process.platform === "win32";
   const appSupport = join(homedir(), "Library", "Application Support");
@@ -15,14 +14,13 @@ function configDir() {
     : join(windows ? (process.env.APPDATA ?? "") : appSupport, "Polyfrost", "OneClient");
 }
 
-/** Where instances and the database live. The user can move it. */
-function dataDir() {
+export function dataDir() {
   const config = configDir();
   let moved: string | undefined;
   try {
     moved = JSON.parse(readFileSync(join(config, "settings.json"), "utf8")).data_dir;
   } catch {
-    // No settings file yet
+    moved = undefined;
   }
   return moved || config;
 }
@@ -35,22 +33,23 @@ export function instanceDir(folder: string) {
   return join(dataDir(), "clusters", folder);
 }
 
-/** The folder Minecraft runs in. Some instances have their own, others share one. */
 export function gameDir(folder: string, kind: number) {
   const instance = instanceDir(folder);
   if (kind !== 0 || existsSync(join(instance, ".dedicated_directory"))) return instance;
 
-  let group = "";
+  let group: string;
   try {
     group = readFileSync(join(instance, ".shared_group"), "utf8").trim();
   } catch {
-    // Not in a group
+    group = "";
   }
   const isName = group !== "" && group !== "." && group !== ".." && !/[\\/]/.test(group);
   return isName ? join(dataDir(), "shared", group) : join(dataDir(), ".minecraft");
 }
 
-/** An instance's own cover, or else the version art OneClient has already downloaded. */
+export const latestLog = ({ folder_name, kind }: { folder_name: string; kind: number }) =>
+  join(gameDir(folder_name, kind), "logs", "latest.log");
+
 export function artPath(folder: string, version: string, cover: string | null) {
   if (cover && existsSync(join(instanceDir(folder), cover))) return join(instanceDir(folder), cover);
 
@@ -61,7 +60,6 @@ export function artPath(folder: string, version: string, cover: string | null) {
   } catch {
     return undefined;
   }
-  // 1.21.11 has its own art, 1.8.9 uses the one for 1.8.
   const parts = version.split(".");
   while (parts.length && !arts[parts.join(".")]) parts.pop();
   const cached = (path: string) => {
