@@ -1,7 +1,7 @@
 # PsstLink for Raycast
 
 <p align="center">
-    <img src="media/psstlink.png" width="200" height="200" />
+    <img src="assets/extension-icon.png" width="200" height="200" />
 </p>
 
 Raycast extension for [PsstLink](https://psstlink.com/) — a zero-account service for sharing passwords, API keys, and other sensitive text via **one-time links**.
@@ -27,9 +27,9 @@ This extension brings the same link-creation flow into Raycast so you can share 
 
 ## Installation
 
-![Share Secret form](./media/share-secret-form.png)
+![Share Secret form](./metadata/psstlink-1.png)
 
-![Link created](./media/link-created.png)
+![Link created](./metadata/psstlink-2.png)
 
 1. Install the extension from **Raycast → Store** and search for **PsstLink**.
 
