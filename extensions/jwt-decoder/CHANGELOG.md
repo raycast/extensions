@@ -1,5 +1,9 @@
 # JWT-Decoder Changelog
 
+## [Add a sample JWT and Quick Link] - {PR_MERGE_DATE}
+
+- Open a built-in unsigned JWT from View Decoded JWT and save a Quick Link that contains only the sample ID.
+
 ## [JWT Quicklinks] - 2026-12-15
 
 - Create a quicklink that opens the read-only viewer for a test token saved locally on the same device.

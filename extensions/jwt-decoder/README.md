@@ -16,6 +16,8 @@ Decode Your JSON Web Tokens – extract the header and payload from any JWT you 
 
 Opens a detail view that renders the raw token alongside its decoded header and payload. Use the action panel to copy the full Payload JSON, the full Header JSON, or any individual field value. Toggle the metadata sidebar with **Show Key** / **Hide Key**.
 
+Use **Open Sample JWT** to inspect a built-in unsigned example without needing a token. From the sample view, **Create Sample JWT Quick Link** saves a link containing only the sample ID. Opening that link does not read the clipboard.
+
 ### Search Decoded JWT
 
 Opens a searchable list grouped by **HEAD: ALGORITHM & TOKEN TYPE** and **PAYLOAD: DATA**. Every field is shown with its human-readable claim description (e.g. `iat` → _Issued at_). Toggle the detail pane to see the token highlighted inline while you browse.
