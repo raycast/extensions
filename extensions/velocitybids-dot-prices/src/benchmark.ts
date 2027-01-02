@@ -45,12 +45,12 @@ export function filterRows(rows: Benchmark[], kind: string, query: string) {
     const prev = rawWords[index - 1] ?? "";
     const followsDimension = /^\d{1,3}(?:\.\d+)?$/.test(prev);
     const next = words[index + 1] ?? "";
-    // Distinguish "pipe in Texas", "TX asphalt in 2026", "6 in" and "IN pipe".
+    // Distinguish "pipe in Texas", "TX asphalt in 2026", "in 2026 milling", "6 in" and "IN pipe".
     const isPreposition =
       lower === "in" &&
       raw !== "IN" &&
       !followsDimension &&
-      (startsState(index + 1) || /^(19|20)\d{2}$/.test(next));
+      (startsState(index + 1) || (index > 0 && /^(19|20)\d{2}$/.test(next)));
     const isInch =
       lower === "in" && !isPreposition && (followsDimension || hasOtherState);
     const isStateCode = states.has(lower) && !isPreposition && !isInch;
