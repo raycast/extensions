@@ -89,10 +89,17 @@ function getAuthHeaders(customApiKey?: string): Record<string, string> {
   };
 }
 
+export interface RequestOptions {
+  timeoutMs?: number;
+  maxRetries?: number;
+  deadlineAt?: number;
+}
+
 async function fetchWithRetry<T>(
   path: string,
   init: RequestInit = {},
   customApiKey?: string,
+  requestOptions?: RequestOptions,
 ): Promise<T> {
   const url = path.startsWith("http") ? path : `${REST_BASE_URL}${path}`;
   const headers = {
@@ -101,13 +108,28 @@ async function fetchWithRetry<T>(
   };
 
   const method = (init.method || "GET").toUpperCase();
-  const maxAttempts = method === "GET" ? MAX_RETRIES : 0;
+  const maxAttempts =
+    method === "GET" ? (requestOptions?.maxRetries ?? MAX_RETRIES) : 0;
 
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= maxAttempts; attempt++) {
+    const remaining =
+      requestOptions?.deadlineAt !== undefined
+        ? requestOptions.deadlineAt - Date.now()
+        : undefined;
+    if (remaining !== undefined && remaining <= 0) {
+      throw new TweekApiError("Network request to Tweek timed out.", {
+        status: 0,
+        isNetworkError: true,
+      });
+    }
+    const baseTimeout = requestOptions?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const timeoutMs =
+      remaining !== undefined ? Math.min(baseTimeout, remaining) : baseTimeout;
+
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const response = await fetch(url, {
@@ -201,10 +223,11 @@ async function fetchWithRetry<T>(
  */
 export async function list_calendars(
   apiKey?: string,
+  requestOptions?: RequestOptions,
 ): Promise<TweekCalendar[]> {
   const res = await fetchWithRetry<
     TweekCalendar[] | { calendars?: TweekCalendar[]; data?: TweekCalendar[] }
-  >("/calendars", { method: "GET" }, apiKey);
+  >("/calendars", { method: "GET" }, apiKey, requestOptions);
 
   if (Array.isArray(res)) {
     return res.map((cal) => ({
@@ -225,12 +248,13 @@ export async function list_calendars(
  */
 export async function list_colors(
   apiKey?: string,
+  requestOptions?: RequestOptions,
 ): Promise<TweekCustomColor[]> {
   try {
     const res = await fetchWithRetry<
       | TweekCustomColor[]
       | { colors?: TweekCustomColor[]; data?: TweekCustomColor[] }
-    >("/custom-colors", { method: "GET" }, apiKey);
+    >("/custom-colors", { method: "GET" }, apiKey, requestOptions);
 
     if (Array.isArray(res)) {
       return res;
@@ -257,6 +281,7 @@ export async function list_tasks(
   calendarIdOrParams: string | ListTasksParams,
   options: Omit<ListTasksParams, "calendarId"> = {},
   apiKey?: string,
+  requestOptions?: RequestOptions,
 ): Promise<PaginatedTasksResponse> {
   const params: ListTasksParams =
     typeof calendarIdOrParams === "string"
@@ -290,6 +315,7 @@ export async function list_tasks(
       `/tasks?${query.toString()}`,
       { method: "GET" },
       apiKey,
+      requestOptions,
     );
 
     if (Array.isArray(res)) {

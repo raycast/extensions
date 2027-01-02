@@ -858,6 +858,37 @@ describe("useTaskCache", () => {
       getCachedDatedTasks("cal_1", "2026-09-26", "2026-09-26")?.tasks[0].color,
     ).toBe("blank");
   });
+
+  it("caps widget refresh requests with maxRetries: 0 so failures do not exceed the 30s deadline", async () => {
+    vi.restoreAllMocks();
+    invalidateTaskCache();
+    invalidateSessionCache();
+
+    let attempts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => {
+        attempts += 1;
+        return new Response(JSON.stringify({ message: "Server error" }), {
+          status: 500,
+        });
+      }),
+    );
+
+    await expect(
+      fetchWidgetSnapshot(
+        "",
+        "",
+        "2026-09-12",
+        "2026-10-17",
+        true,
+        false,
+        "",
+        false,
+      ),
+    ).rejects.toThrow();
+    expect(attempts).toBe(1);
+  });
 });
 
 describe("tweek-client MCP & REST operations", () => {

@@ -43,6 +43,9 @@ export interface UseWidgetDataOptions {
   dateToOffsetDays?: number;
 }
 
+const WIDGET_REFRESH_BUDGET_MS = 24_000;
+const WIDGET_STAGE_TIMEOUT_MS = 8_000;
+
 export async function fetchWidgetSnapshot(
   widgetCalendarOverride: string,
   defaultCalendarPref: string,
@@ -53,6 +56,15 @@ export async function fetchWidgetSnapshot(
   somedayListQuery: string,
   includeColors: boolean,
 ): Promise<WidgetDataSnapshot> {
+  // Share a strict 24s budget across all widget refresh stages (below Raycast's 30s limit)
+  // and disable per-request retries so slow/failing API calls cannot exhaust the deadline.
+  const deadlineAt = Date.now() + WIDGET_REFRESH_BUDGET_MS;
+  const stageRequestOptions = () => ({
+    timeoutMs: WIDGET_STAGE_TIMEOUT_MS,
+    maxRetries: 0,
+    deadlineAt,
+  });
+
   // 1. Reuse 6-hour session cache for calendars and custom colors
   const cachedCalendars = getCachedCalendars(false);
   let calendarsFromCache = Boolean(
@@ -61,7 +73,7 @@ export async function fetchWidgetSnapshot(
   const reloadCalendars = async () => {
     calendarsFromCache = false;
     return dedupeInFlight("list_calendars_refresh", async () => {
-      const fetched = await list_calendars();
+      const fetched = await list_calendars(undefined, stageRequestOptions());
       setCachedCalendars(fetched);
       return fetched;
     });
@@ -69,7 +81,7 @@ export async function fetchWidgetSnapshot(
   const calendarsPromise = calendarsFromCache
     ? Promise.resolve(cachedCalendars!)
     : dedupeInFlight("list_calendars", async () => {
-        const fetched = await list_calendars();
+        const fetched = await list_calendars(undefined, stageRequestOptions());
         setCachedCalendars(fetched);
         return fetched;
       });
@@ -80,7 +92,7 @@ export async function fetchWidgetSnapshot(
     : cachedColors !== null
       ? Promise.resolve(cachedColors)
       : dedupeInFlight("list_colors", async () => {
-          const fetched = await list_colors();
+          const fetched = await list_colors(undefined, stageRequestOptions());
           setCachedColors(fetched);
           return fetched;
         });
@@ -132,12 +144,17 @@ export async function fetchWidgetSnapshot(
       datedPromise = dedupeInFlight(
         `dated_${activeCalendar.id}_${dateFrom}_${dateTo}`,
         async () => {
-          const res = await list_tasks({
-            calendarId: activeCalendar.id,
-            dateFrom,
-            dateTo,
-            expand: true,
-          });
+          const res = await list_tasks(
+            {
+              calendarId: activeCalendar.id,
+              dateFrom,
+              dateTo,
+              expand: true,
+            },
+            {},
+            undefined,
+            stageRequestOptions(),
+          );
           setCachedDatedTasks(activeCalendar.id, dateFrom, dateTo, res.data);
           return res.data;
         },
@@ -181,11 +198,16 @@ export async function fetchWidgetSnapshot(
       return Promise.resolve(cachedList.tasks);
     }
     return dedupeInFlight(`list_${activeCalendar.id}_${list.id}`, async () => {
-      const res = await list_tasks({
-        calendarId: activeCalendar.id,
-        listId: list.id,
-        expand: false,
-      });
+      const res = await list_tasks(
+        {
+          calendarId: activeCalendar.id,
+          listId: list.id,
+          expand: false,
+        },
+        {},
+        undefined,
+        stageRequestOptions(),
+      );
       setCachedListTasks(activeCalendar.id, list.id, res.data);
       return res.data;
     });
