@@ -44,14 +44,16 @@ export function filterRows(rows: Benchmark[], kind: string, query: string) {
     const lower = raw.toLowerCase();
     const prev = rawWords[index - 1] ?? "";
     const followsDimension = /^\d{1,3}(?:\.\d+)?$/.test(prev);
-    // Distinguish "pipe in Texas", "TX concrete in", "6 in" and "IN pipe".
+    const next = words[index + 1] ?? "";
+    // Distinguish "pipe in Texas", "TX asphalt in 2026", "6 in" and "IN pipe".
     const isPreposition =
       lower === "in" &&
       raw !== "IN" &&
       !followsDimension &&
-      startsState(index + 1);
-    const isInch = lower === "in" && (followsDimension || hasOtherState);
-    const isStateCode = states.has(lower) && !isInch;
+      (startsState(index + 1) || /^(19|20)\d{2}$/.test(next));
+    const isInch =
+      lower === "in" && !isPreposition && (followsDimension || hasOtherState);
+    const isStateCode = states.has(lower) && !isPreposition && !isInch;
     const unit = raw.toUpperCase();
     const isNumber = /^\d+$/.test(lower);
     const isYear = /^(19|20)\d{2}$/.test(lower);
