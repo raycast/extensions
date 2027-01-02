@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Remove Retired TopxAI Models Server] - {PR_MERGE_DATE}
+## [Remove Retired TopxAI Models Server] - 2027-01-02
 
 - Remove TopxAI Models from the registry. Its endpoint now returns HTTP 410 Gone.
 
