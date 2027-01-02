@@ -1,5 +1,7 @@
 import { isRecord, isStringArray, miseJson, MiseOutputError } from "./exec";
 import type { MiseLocation } from "./locate";
+import { runTask, type MiseOperation } from "./operations";
+import { atLeast } from "./version";
 
 // `run` is empty for a file task, whose script is `file`. Older releases may omit both.
 // `tags` is set only when the task has some; mise added them in 2026.11.2, and older releases refuse
@@ -13,6 +15,9 @@ export type Task = {
   run: string[];
   file?: string;
   tags?: string[];
+  // The config environments (`ci,test`) whose files give the task its env, vars and tools, from
+  // `mise_env`. mise added it in 2026.12.17 (jdx/mise#17378).
+  miseEnv?: string;
   // Tasks mise runs before (depends) and after (depends_post) this one.
   depends?: string[];
   // Set when a run step is a table rather than a script: { task = "x" }, { tasks = [...] }, or from
@@ -50,6 +55,8 @@ export function parseTasks(raw: unknown): Task[] {
     if (history) task.history = history;
     if (typeof entry.file === "string") task.file = entry.file;
     if (isStringArray(entry.tags) && entry.tags.length > 0) task.tags = entry.tags;
+    // mise prints the value as written, and one with only commas or spaces selects nothing.
+    if (typeof entry.mise_env === "string" && /[^,\s]/.test(entry.mise_env)) task.miseEnv = entry.mise_env;
     const depends = [entry.depends, entry.depends_post].flatMap((list) =>
       Array.isArray(list) ? list.map(describeDependency) : [],
     );
@@ -148,6 +155,16 @@ export function taskGroup(name: string): string | undefined {
   return index > 0 ? name.slice(0, index) : undefined;
 }
 
+// From this release `mise run --global` takes a task name (jdx/mise#16765) and runs the global task
+// even in a project with one of the same name. Its dependencies still resolve from the working
+// directory. Older mise exits 2: the argument '--global' cannot be used with '[TASK]'.
+export const RUN_GLOBAL_SINCE = "2026.12.8";
+
+// For a task from listTasks. Every place that runs, plans or shows the command goes through here.
+export function runListedTask(location: MiseLocation, name: string): MiseOperation {
+  return runTask(name, { global: atLeast(location.version, RUN_GLOBAL_SINCE) });
+}
+
 // mise added `tasks add`, `tasks set` and `tasks rm` in this release.
 export const TASK_EDITING_SINCE = "2026.10.25";
 
@@ -159,7 +176,7 @@ export function canEditTask(task: Task): boolean {
 
 // mise writes almost any name, but `mise run` reads some as something else: a leading - as a flag,
 // a leading : or // and ... as monorepo paths, and * ? [ ] { } as a glob over other tasks.
-// Whitespace also runs, but would break the `mise run <task>` this extension copies and types.
+// Whitespace also runs, but only if the name is quoted wherever it is typed.
 export function validateTaskName(name: string, taken: string[] = []): string | undefined {
   if (!name) return "Enter a name";
   if (/\s/.test(name)) return "Use : or - instead of spaces";

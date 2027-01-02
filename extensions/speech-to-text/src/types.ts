@@ -36,6 +36,8 @@ export enum ErrorTypes {
   AUDIO_FILE_TOO_SMALL = "Audio file is too small to be valid",
   AUDIO_FILE_INVALID_FORMAT = "Audio file format is invalid",
   AUDIO_FILE_VALIDATION_ERROR = "Failed to validate audio file",
+  AUDIO_FILE_TOO_LARGE = "Audio file is over Groq's 25 MB upload limit. Please use a shorter recording.",
+  AUDIO_COMPRESSION_ERROR = "Audio file is over Groq's 25 MB upload limit and Sox failed to compress it",
 }
 
 export interface AudioValidationResult {

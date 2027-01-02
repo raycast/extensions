@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { BridgeError, BridgeTimeoutError, request } from "./client";
+import { BridgeError, bridge } from "./client";
 import type { Reply, Schemas } from "./types";
 
 export type Account = Schemas["AccountSummaryData"];
@@ -22,7 +22,7 @@ type Groups = Pick<Schemas["SearchPage"], "groups" | "has_more" | "next_offset">
 export const PAGE_SIZE = 50;
 
 export async function getAccounts(): Promise<Account[]> {
-  const { accounts } = await request<Reply<"Accounts">>("/api/v1/platform/accounts");
+  const { accounts } = await bridge((mxr) => mxr.get("/api/v1/platform/accounts"));
   return accounts.filter((account) => account.enabled);
 }
 
@@ -35,33 +35,37 @@ function page(result: Groups, total?: number): MailPage {
 }
 
 export async function getInbox(account: string | undefined, offset: number): Promise<MailPage> {
-  const query = new URLSearchParams({
-    lens_kind: "inbox",
-    view: "threads",
-    limit: String(PAGE_SIZE),
-    offset: String(offset),
-  });
-  if (account) query.set("account", account);
-  const { mailbox } = await request<Schemas["MailboxResponse"]>(`/api/v1/mail/mailbox?${query}`);
+  const { mailbox } = await bridge((mxr) =>
+    mxr.get("/api/v1/mail/mailbox", {
+      params: {
+        query: { lens_kind: "inbox", view: "threads", limit: PAGE_SIZE, offset, account },
+      },
+    }),
+  );
   return page(mailbox, mailbox.counts?.total);
 }
 
 export async function searchMail(q: string, account: string | undefined, offset: number): Promise<MailPage> {
-  const query = new URLSearchParams({
-    q,
-    mode: "lexical",
-    sort: "newest",
-    scope: "threads",
-    limit: String(PAGE_SIZE),
-    offset: String(offset),
-  });
-  if (account) query.set("account", account);
-  const result = await request<Schemas["SearchPage"]>(`/api/v1/mail/search?${query}`);
+  const result = await bridge((mxr) =>
+    mxr.get("/api/v1/mail/search", {
+      params: {
+        query: {
+          q,
+          mode: "lexical",
+          sort: "newest",
+          scope: "threads",
+          limit: PAGE_SIZE,
+          offset,
+          account,
+        },
+      },
+    }),
+  );
   return page(result, result.total);
 }
 
 export function getThread(threadId: string): Promise<Thread> {
-  return request<Thread>(`/api/v1/mail/threads/${encodeURIComponent(threadId)}`);
+  return bridge((mxr) => mxr.get("/api/v1/mail/threads/{thread_id}", { params: { path: { thread_id: threadId } } }));
 }
 
 export interface ReplySource {
@@ -70,21 +74,26 @@ export interface ReplySource {
 }
 
 export async function getReplySource(threadId: string, messageId: string): Promise<ReplySource | undefined> {
-  const query = new URLSearchParams({ limit: "1", focus: messageId });
-  const thread = await request<Thread>(`/api/v1/mail/threads/${encodeURIComponent(threadId)}?${query}`);
+  const thread = await bridge((mxr) =>
+    mxr.get("/api/v1/mail/threads/{thread_id}", {
+      params: { path: { thread_id: threadId }, query: { limit: 1, focus: messageId } },
+    }),
+  );
   const row = thread.messages.find((item) => item.id === messageId && item.thread_id === threadId);
   if (!row) return undefined;
   return { row, body: thread.bodies.find((entry) => entry.message_id === messageId) };
 }
 
 export async function setRead(messageIds: string[], read: boolean): Promise<void> {
-  await request("/api/v1/mail/mutations/read", { body: { message_ids: messageIds, read } });
+  await bridge((mxr) => mxr.post("/api/v1/mail/mutations/read", { body: { message_ids: messageIds, read } }));
 }
 
 export async function getCodes(account?: string, limit = 5, signal?: AbortSignal): Promise<OneTimeCode[]> {
-  const query = new URLSearchParams({ limit: String(limit) });
-  if (account) query.set("account", account);
-  return (await request<Reply<"OneTimeCodes">>(`/api/v1/mail/codes?${query}`, { signal })).codes;
+  const { codes } = await bridge(
+    (mxr) => mxr.get("/api/v1/mail/codes", { params: { query: { limit, account } }, signal }),
+    signal,
+  );
+  return codes;
 }
 
 interface SyncRound {
@@ -102,14 +111,20 @@ async function pollSyncRound(accounts: Schemas["SyncAccountResult"][], signal: A
   const polls = await Promise.all(
     accounts.map(async (account): Promise<AccountPoll> => {
       try {
-        const { sync } = await request<Reply<"SyncStatus">>(
-          `/api/v1/mail/sync/status?account_id=${encodeURIComponent(account.account_id)}`,
-          { signal },
+        const { sync } = await bridge(
+          (mxr) =>
+            mxr.get("/api/v1/mail/sync/status", {
+              params: { query: { account_id: account.account_id } },
+              signal,
+            }),
+          signal,
         );
         return { kind: "status", account, sync };
       } catch (error) {
         if (signal.aborted) throw error;
-        if (error instanceof BridgeTimeoutError) return { kind: "slow", account };
+        if (error instanceof BridgeError && error.code === "timeout") {
+          return { kind: "slow", account };
+        }
         if (error instanceof BridgeError && error.status !== undefined) {
           return { kind: "failed", account, failure: `${account.account_name}: ${error.message}` };
         }
@@ -140,10 +155,7 @@ export async function getFreshCodes(): Promise<OneTimeCode[]> {
   const startedAt = Date.now();
   const signal = AbortSignal.timeout(30_000);
   try {
-    const { results } = await request<{ results: Schemas["SyncAccountResult"][] }>("/api/v1/mail/sync/all", {
-      method: "POST",
-      signal,
-    });
+    const { results } = await bridge((mxr) => mxr.post("/api/v1/mail/sync/all", { signal }), signal);
     if (results.length === 0) throw new Error("No enabled mail accounts are available to sync.");
 
     const failures = results
@@ -212,11 +224,8 @@ export async function syncMailNow(options: SyncNowOptions = {}): Promise<SyncNow
   const refreshed = new Set<string>();
 
   try {
-    const body = await request<{ results?: Schemas["SyncAccountResult"][] }>("/api/v1/mail/sync/all", {
-      method: "POST",
-      signal,
-    });
-    if (!Array.isArray(body.results)) {
+    const body = await bridge((mxr) => mxr.post("/api/v1/mail/sync/all", { signal }), signal);
+    if (!Array.isArray(body?.results)) {
       throw new BridgeError("mxr returned an unexpected sync response.");
     }
     syncStarted = true;

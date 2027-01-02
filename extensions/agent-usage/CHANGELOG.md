@@ -1,5 +1,9 @@
 # Agent Usage Changelog
 
+## [Fix OpenCode 2.x login detection] - 2026-12-28
+
+- Read logins from the database OpenCode 2.x stores them in, so Kimi, Synthetic, z.ai, MiniMax, DeepSeek, OpenRouter, and OpenCode Go keys are auto-detected again
+
 ## [Fix Claude "HTTP 429" caused by a stale Keychain login] - 2026-12-27
 
 - Read the Claude Code Keychain item of the current macOS user first, so a leftover login stored under another account no longer hides the active one and fails with "HTTP 429"

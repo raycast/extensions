@@ -1,5 +1,6 @@
-import { heightOf } from "./estimate.js";
+import { resolutionOf } from "./estimate.js";
 import { formatBytes } from "./format.js";
+import { videoCodecs } from "./video-format.js";
 import { Video } from "../types.js";
 
 // Formatting for the media preview and the form's details line.
@@ -54,12 +55,14 @@ export function qualityName(height: number | undefined): string | undefined {
   return `${height}p`;
 }
 
+/** True for a track the site plays only a part of without a subscription (SoundCloud Go+): that part is all there is. */
+export function isPreviewOnly(video: Video): boolean {
+  return !!video.formats?.length && video.formats.every((f) => /(?:^|_)preview$/.test(f.format_id ?? ""));
+}
+
 function codecName(vcodec: string): string {
-  if (vcodec.startsWith("avc1")) return "H.264";
-  if (vcodec.startsWith("av01")) return "AV1";
-  if (vcodec.startsWith("vp09") || vcodec.startsWith("vp9")) return "VP9";
-  if (vcodec.startsWith("hev1") || vcodec.startsWith("hvc1")) return "HEVC";
-  return vcodec.split(".")[0] || "—";
+  const known = videoCodecs("mkv").find(({ pattern }) => pattern.test(vcodec));
+  return known ? known.title.replace(/ \(.*\)$/, "") : vcodec.split(".")[0] || "—";
 }
 
 /** One row per distinct resolution / frame rate / codec, best first. */
@@ -67,7 +70,7 @@ export function formatRows(video: Video, limit = 10): string[][] {
   const rows = new Map<string, string[]>();
   for (const f of [...(video.formats ?? [])].reverse()) {
     if (!f.vcodec || f.vcodec === "none") continue;
-    const height = heightOf(f);
+    const height = resolutionOf(f);
     const fps = f.fps ? String(Math.round(f.fps)) : "";
     const codec = codecName(f.vcodec);
     const key = `${height}-${fps}-${codec}-${f.ext}`;

@@ -1,7 +1,37 @@
-import { closeMainWindow, open, popToRoot } from "@raycast/api";
+import { Application, closeMainWindow, getApplications, open, popToRoot } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { CHROMIUM_BROWSERS } from "../chromium";
+import { WINDOWS_MOZILLA_BROWSERS } from "../constants";
 import { SupportedBrowsers } from "../interfaces";
 
+async function findApplication(names: string[]): Promise<Application> {
+  const lowerCaseNames = names.map((name) => name.toLowerCase());
+  const application = (await getApplications()).find(({ name }) => lowerCaseNames.includes(name.toLowerCase()));
+  if (!application) throw new Error(`${names[0]} was not found among the installed applications`);
+  return application;
+}
+
+/** Opens the URL in the application with one of these names, or in the default browser if no names are given. */
+export async function openInApplication(names: string[], url: string): Promise<void> {
+  try {
+    await open(url, names.length > 0 ? await findApplication(names) : undefined);
+  } catch (error) {
+    await showFailureToast(error, {
+      title: `Cannot open ${names[0] ?? "the default browser"}`,
+      primaryAction: { title: "Open in Default Browser", onAction: () => open(url) },
+    });
+    return;
+  }
+  await closeMainWindow({ clearRootSearch: true });
+  await popToRoot();
+}
+
+const getWindowsApplicationNames = (browser: SupportedBrowsers) =>
+  (WINDOWS_MOZILLA_BROWSERS[browser] ?? CHROMIUM_BROWSERS.find(({ id }) => id === browser))?.names ?? [];
+
 export async function openNewTab(browser: SupportedBrowsers, url: string): Promise<void> {
+  if (process.platform === "win32") return openInApplication(getWindowsApplicationNames(browser), url);
+
   let appName = "";
   switch (browser) {
     case SupportedBrowsers.Chrome:

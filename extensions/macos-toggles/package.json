@@ -1,0 +1,521 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "macos-toggles",
+  "title": "macOS Toggles",
+  "description": "Toggle 30 macOS settings, including mono audio, automatic subtitles, trackpad scrolling, window tiling and inline predictive text.",
+  "icon": "extension-icon.png",
+  "author": "itsdanielsultan",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "System",
+    "Productivity"
+  ],
+  "keywords": [
+    "system settings",
+    "accessibility",
+    "preferences",
+    "keyboard",
+    "window management",
+    "trackpad",
+    "audio",
+    "captions"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "toggle-mono-audio",
+      "title": "Toggle Mono Audio",
+      "description": "Toggle mono audio on your Mac to hear both stereo channels through either earbud.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "mono-audio.png",
+      "keywords": [
+        "stereo",
+        "headphones",
+        "earbud",
+        "channels",
+        "mix",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-audio-descriptions",
+      "title": "Toggle Audio Descriptions",
+      "description": "Toggle spoken descriptions of visual details in videos that include an audio description track.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "audio-descriptions.png",
+      "keywords": [
+        "narration",
+        "descriptive video",
+        "ad",
+        "spoken",
+        "media",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-background-sounds-auto-stop",
+      "title": "Toggle Background Sounds Auto-Stop",
+      "description": "Toggle whether macOS stops Background Sounds when the screen locks, the screen saver starts or your Mac sleeps.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "background-sounds-auto-stop.png",
+      "keywords": [
+        "lock screen",
+        "stop on lock",
+        "sleep",
+        "screen saver",
+        "ambient audio",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-screen-flash-alerts",
+      "title": "Toggle Screen Flash Alerts",
+      "description": "Toggle visual alerts that flash the Mac screen when an alert sound occurs.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "screen-flash-alerts.png",
+      "keywords": [
+        "visual bell",
+        "flash screen",
+        "notification",
+        "sound",
+        "alert",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-speak-selection",
+      "title": "Toggle Speak Selection Shortcut",
+      "description": "Toggle the macOS keyboard shortcut for reading selected text aloud.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "speak-selection.png",
+      "keywords": [
+        "spoken content",
+        "text to speech",
+        "option escape",
+        "read aloud",
+        "selection",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-speak-announcements",
+      "title": "Toggle Spoken Announcements",
+      "description": "Toggle spoken announcements for dialogs and other supported alerts on your Mac.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "speak-announcements.png",
+      "keywords": [
+        "speak",
+        "dialogs",
+        "alerts",
+        "spoken content",
+        "read aloud",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-prefer-closed-captions",
+      "title": "Toggle Closed Caption Preference",
+      "description": "Toggle the preference for closed captions or SDH over standard subtitles during video playback.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "prefer-closed-captions.png",
+      "keywords": [
+        "sdh",
+        "cc",
+        "hearing",
+        "subtitles",
+        "video",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-subtitles-when-muted",
+      "title": "Toggle Subtitles When Muted",
+      "description": "Toggle automatic subtitles when you mute your Mac or turn the volume all the way down.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "subtitles-when-muted.png",
+      "keywords": [
+        "mute",
+        "volume",
+        "captions",
+        "silent",
+        "video",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-subtitles-on-skip-back",
+      "title": "Toggle Subtitles on Skip Back",
+      "description": "Toggle temporary subtitles when you skip back to catch a line of dialogue on your Mac.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "subtitles-on-skip-back.png",
+      "keywords": [
+        "rewind",
+        "replay",
+        "captions",
+        "dialogue",
+        "video",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-subtitles-language-mismatch",
+      "title": "Toggle Subtitles for Other Languages",
+      "description": "Toggle automatic subtitles when a video’s language differs from your preferred Mac language.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "subtitles-language-mismatch.png",
+      "keywords": [
+        "language mismatch",
+        "foreign",
+        "captions",
+        "translation",
+        "video",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-animated-images",
+      "title": "Toggle Animated Image Autoplay",
+      "description": "Toggle automatic playback of GIFs and other animated images in supported Mac apps.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "animated-images.png",
+      "keywords": [
+        "gif",
+        "messages",
+        "safari",
+        "animation",
+        "autoplay",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-dim-flashing-lights",
+      "title": "Toggle Dim Flashing Lights",
+      "description": "Toggle automatic dimming of video that contains flashing or strobing lights in supported Mac apps.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "dim-flashing-lights.png",
+      "keywords": [
+        "strobe",
+        "video",
+        "dimming",
+        "motion",
+        "brightness",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-non-blinking-cursor",
+      "title": "Toggle Non-Blinking Cursor",
+      "description": "Toggle a steady text insertion point in Mac apps that support the non-blinking cursor preference.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "non-blinking-cursor.png",
+      "keywords": [
+        "caret",
+        "insertion point",
+        "text cursor",
+        "blink",
+        "typing",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-prefer-horizontal-text",
+      "title": "Toggle Horizontal Text Preference",
+      "description": "Toggle the macOS preference for horizontal text in languages that also use vertical writing.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "prefer-horizontal-text.png",
+      "keywords": [
+        "vertical",
+        "writing",
+        "layout",
+        "reading",
+        "direction",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-menu-bar-background",
+      "title": "Toggle Menu Bar Background",
+      "description": "Toggle the background behind your Mac’s menu bar without hiding it or changing your wallpaper.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "menu-bar-background.png",
+      "keywords": [
+        "tahoe",
+        "transparent",
+        "wallpaper",
+        "blur",
+        "contrast"
+      ]
+    },
+    {
+      "name": "toggle-inline-predictive-text",
+      "title": "Toggle Inline Predictive Text",
+      "description": "Toggle the inline predictions macOS offers as you type in supported apps.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "inline-predictive-text.png",
+      "keywords": [
+        "autocomplete",
+        "typing suggestions",
+        "text prediction",
+        "keyboard",
+        "completion"
+      ]
+    },
+    {
+      "name": "toggle-keyboard-zoom-shortcuts",
+      "title": "Toggle Zoom Keyboard Shortcuts",
+      "description": "Toggle the macOS Accessibility Zoom shortcuts without changing display resolution.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "keyboard-zoom-shortcuts.png",
+      "keywords": [
+        "magnification",
+        "screen zoom",
+        "accessibility zoom",
+        "keyboard",
+        "shortcuts",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-sticky-keys",
+      "title": "Toggle Sticky Keys",
+      "description": "Toggle Sticky Keys on your Mac to press the keys in a keyboard shortcut one at a time.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "sticky-keys.png",
+      "keywords": [
+        "modifiers",
+        "keyboard",
+        "shortcuts",
+        "one hand",
+        "shift",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-sticky-keys-shortcut",
+      "title": "Toggle Five-Shift Shortcut",
+      "description": "Toggle the five-press Shift shortcut for Sticky Keys without changing whether Sticky Keys is active.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "sticky-keys-shortcut.png",
+      "keywords": [
+        "sticky keys",
+        "shift key",
+        "five presses",
+        "keyboard",
+        "shortcut",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-mouse-keys-shortcut",
+      "title": "Toggle Five-Option Shortcut",
+      "description": "Toggle the five-press Option shortcut for Mouse Keys without switching keyboard pointer control itself.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "mouse-keys-shortcut.png",
+      "keywords": [
+        "mouse keys",
+        "option key",
+        "five presses",
+        "pointer",
+        "keyboard",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-shake-to-locate",
+      "title": "Toggle Shake to Locate",
+      "description": "Toggle the macOS setting that enlarges the pointer when you shake the mouse or move quickly on a trackpad.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "shake-to-locate.png",
+      "keywords": [
+        "cursor",
+        "mouse pointer",
+        "magnify",
+        "find",
+        "trackpad",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-spring-loading",
+      "title": "Toggle Spring-Loaded Folders",
+      "description": "Toggle whether pausing over a folder while dragging a file opens the folder on your Mac.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "spring-loading.png",
+      "keywords": [
+        "finder",
+        "drag and drop",
+        "spring loading",
+        "hover",
+        "folders",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-mouse-inertia",
+      "title": "Toggle Mouse Scroll Inertia",
+      "description": "Toggle momentum scrolling for supported mice such as the Magic Mouse.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "mouse-inertia.png",
+      "keywords": [
+        "magic mouse",
+        "scrolling",
+        "momentum",
+        "glide",
+        "precision",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-trackpad-inertia",
+      "title": "Toggle Trackpad Scroll Inertia",
+      "description": "Toggle momentum scrolling so a Mac trackpad can coast or stop as soon as you lift your fingers.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "trackpad-inertia.png",
+      "keywords": [
+        "momentum",
+        "scrolling",
+        "trackpad",
+        "glide",
+        "precision",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-trackpad-scrolling",
+      "title": "Toggle Trackpad Scrolling",
+      "description": "Toggle two-finger scrolling on the Mac trackpad while keeping pointer movement and clicks available.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "trackpad-scrolling.png",
+      "keywords": [
+        "two fingers",
+        "scroll",
+        "gestures",
+        "pointer",
+        "touchpad",
+        "accessibility"
+      ]
+    },
+    {
+      "name": "toggle-edge-drag-tiling",
+      "title": "Toggle Edge Drag Tiling",
+      "description": "Toggle window tiling when you drag a Mac window to the left or right edge of the display.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "edge-drag-tiling.png",
+      "keywords": [
+        "window snapping",
+        "sides",
+        "arrange",
+        "drag",
+        "window manager"
+      ]
+    },
+    {
+      "name": "toggle-menu-bar-window-fill",
+      "title": "Toggle Menu Bar Window Fill",
+      "description": "Toggle whether dragging a Mac window to the menu bar fills the available desktop.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "menu-bar-window-fill.png",
+      "keywords": [
+        "maximize",
+        "drag to top",
+        "window tiling",
+        "fill",
+        "window manager"
+      ]
+    },
+    {
+      "name": "toggle-option-drag-tiling",
+      "title": "Toggle Option-Drag Tiling",
+      "description": "Toggle the Option key shortcut for tiling windows as you drag them on your Mac.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "option-drag-tiling.png",
+      "keywords": [
+        "window snapping",
+        "option key",
+        "accelerator",
+        "tiling",
+        "window manager"
+      ]
+    },
+    {
+      "name": "toggle-document-save-prompts",
+      "title": "Toggle Document Save Prompts",
+      "description": "Toggle whether supported Mac apps ask to keep changes when you close an edited document.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "document-save-prompts.png",
+      "keywords": [
+        "ask to keep changes",
+        "close documents",
+        "autosave",
+        "confirmation",
+        "save dialog"
+      ]
+    },
+    {
+      "name": "toggle-close-windows-on-quit",
+      "title": "Toggle Close Windows on Quit",
+      "description": "Toggle whether macOS closes an app’s windows when you quit, so they stay closed the next time you open it.",
+      "mode": "no-view",
+      "subtitle": "macOS Toggles",
+      "icon": "close-windows-on-quit.png",
+      "keywords": [
+        "restore windows",
+        "reopen apps",
+        "resume",
+        "quit",
+        "window restoration"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.0.0",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.17.0",
+    "prettier": "^3.0.0",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish",
+    "prepublishOnly": "echo \"Use npm run publish to submit to the Raycast Store.\" && exit 1"
+  }
+}

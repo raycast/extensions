@@ -9,6 +9,7 @@ import {
   showToast,
   Toast,
   useNavigation,
+  Keyboard,
 } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createApiClient } from "./api";
@@ -173,7 +174,7 @@ function ManageGroupsContent({ authIdentity, currentLanguage, languageActions, s
     <Action.Push
       icon={Icon.Plus}
       title="Create Group"
-      shortcut={{ modifiers: ["cmd"], key: "n" }}
+      shortcut={Keyboard.Shortcut.Common.New}
       target={<GroupForm currentLanguage={currentLanguage} authIdentity={authIdentity} onSaved={() => revalidate()} />}
     />
   ) : (
@@ -269,7 +270,7 @@ function ManageGroupsContent({ authIdentity, currentLanguage, languageActions, s
                   <Action
                     icon={Icon.ArrowClockwise}
                     title="Refresh"
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={() => revalidate()}
                   />
                   <CurrentLanguageActions {...languageActions} />

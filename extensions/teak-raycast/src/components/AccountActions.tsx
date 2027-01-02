@@ -1,8 +1,9 @@
 import { ActionPanel } from "@raycast/api";
+import type { Effect } from "effect";
 import { SignOutAction } from "./SignOutAction";
 
 interface AccountActionsProps {
-  beforeSignOut?: () => Promise<unknown>;
+  beforeSignOut?: () => Effect.Effect<unknown>;
   onSignedOut?: () => void;
 }
 

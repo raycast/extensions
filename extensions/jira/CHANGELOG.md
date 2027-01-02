@@ -1,5 +1,13 @@
 # Jira Changelog
 
+## [Fix decimal custom fields] - 2027-01-01
+
+- Fix decimal values in Number and Story Point Estimate custom fields being truncated to integers when creating an issue
+
+## [Update Jira icon] - 2026-12-28
+
+- Update Jira icon
+
 ## [Copy Issue Content] - 2026-12-25
 
 - Copy an issue’s key, summary and Markdown description from the list or detail view.

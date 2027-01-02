@@ -10,8 +10,9 @@ import {
   Icon,
   open,
   Color,
+  openExtensionPreferences,
 } from "@raycast/api";
-import { defaultName } from "./preference";
+import { authToken, defaultName } from "./preference";
 import { write } from "./api";
 import { checkInstallation } from "./utils";
 
@@ -68,6 +69,29 @@ export default function QuickNote() {
                 title={"Get iA Writer"}
                 onAction={() => {
                   open("https://ia.net/writer");
+                }}
+              />
+            </ActionPanel>
+          }
+        ></List.EmptyView>
+      </List>
+    );
+  }
+
+  if (!authToken()) {
+    return (
+      <List>
+        <List.EmptyView
+          title="iA Writer Auth Token is not set"
+          description="In iA Writer, open Settings → General → Shortcuts, turn on Enable URL Commands, and click Manage to copy the token. Then paste it into this extension's preferences."
+          icon={{ source: Icon.Key, tintColor: Color.Red }}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Open Extension Preferences"
+                onAction={async () => {
+                  await openExtensionPreferences();
+                  await popToRoot();
                 }}
               />
             </ActionPanel>

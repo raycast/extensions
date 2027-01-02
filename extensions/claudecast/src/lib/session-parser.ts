@@ -126,7 +126,7 @@ interface JSONLEntry {
  * Session JSONL may contain lone surrogates that crash Raycast's
  * render tree serializer with "Cannot parse render tree JSON".
  */
-function sanitizeString(str: string): string {
+export function sanitizeString(str: string): string {
   return str.replace(
     /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
     "\uFFFD",
@@ -793,6 +793,7 @@ async function parseFullSession(
     let id = path.basename(filePath, ".jsonl");
     let model: string | undefined;
     let firstMessage = "";
+    let title: string | undefined;
     let sessionProjectPath: string | undefined;
 
     const stream = fs.createReadStream(filePath, { encoding: "utf8" });
@@ -809,6 +810,9 @@ async function parseFullSession(
           id = entry.leafUuid || id;
         }
 
+        if (entry.customTitle?.trim()) {
+          title = sanitizeString(safeTruncate(entry.customTitle.trim(), 500));
+        }
         if (!sessionProjectPath) {
           const sessionCwd = validateClaudeSessionCwd(
             entry.cwd,
@@ -890,6 +894,7 @@ async function parseFullSession(
           projectName: getProjectName(projectPath),
           summary,
           firstMessage,
+          ...(title && { title }),
           lastModified: stat.mtime,
           turnCount: totalMessageCount,
           cost: 0,

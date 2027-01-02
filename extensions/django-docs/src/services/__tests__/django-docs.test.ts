@@ -1,3 +1,4 @@
+import { showToast, Toast, environment, LaunchType } from "@raycast/api";
 import { fetchPageContent, fetchDocEntries } from "../django-docs";
 import { fetchSitemap } from "../sitemap";
 import { filterTopicsUrls, getSectionParentUrl } from "../../utils/url-filters";
@@ -16,6 +17,7 @@ jest.mock("../../utils/url-filters");
 jest.mock("../../utils/html-to-markdown");
 
 const mockedFetchSitemap = fetchSitemap as jest.MockedFunction<typeof fetchSitemap>;
+const mockedShowToast = showToast as jest.MockedFunction<typeof showToast>;
 const mockedFilterTopicsUrls = filterTopicsUrls as jest.MockedFunction<typeof filterTopicsUrls>;
 const mockedGetSectionParentUrl = getSectionParentUrl as jest.MockedFunction<typeof getSectionParentUrl>;
 const mockedCreateTurndownService = createTurndownService as jest.MockedFunction<typeof createTurndownService>;
@@ -28,11 +30,13 @@ describe("django-docs", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    environment.launchType = LaunchType.UserInitiated;
     consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
   });
 
   afterEach(() => {
     consoleErrorSpy.mockRestore();
+    environment.launchType = LaunchType.UserInitiated;
   });
 
   describe("fetchPageContent", () => {
@@ -447,6 +451,46 @@ describe("django-docs", () => {
 
       await expect(fetchDocEntries("dev")).rejects.toThrow(`Failed to fetch ${urls[0]}: 500 Internal Server Error`);
       expect(consoleErrorSpy).toHaveBeenCalled();
+    });
+
+    it("shows a failure toast when a page fetch fails during a user-initiated launch", async () => {
+      const urls = ["https://docs.djangoproject.com/en/dev/topics/db/models/"];
+
+      mockedFetchSitemap.mockResolvedValueOnce(urls);
+      mockedFilterTopicsUrls.mockReturnValueOnce(urls);
+
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        statusText: "Internal Server Error",
+      });
+
+      mockedGetSectionParentUrl.mockReturnValue(null);
+
+      await expect(fetchDocEntries("dev")).rejects.toThrow(`Failed to fetch ${urls[0]}: 500 Internal Server Error`);
+      expect(mockedShowToast).toHaveBeenCalledWith({
+        style: Toast.Style.Failure,
+        title: `Failed to fetch ${urls[0]}`,
+      });
+    });
+
+    it("does not call showToast when a page fetch fails during a background launch", async () => {
+      environment.launchType = LaunchType.Background;
+      const urls = ["https://docs.djangoproject.com/en/dev/topics/db/models/"];
+
+      mockedFetchSitemap.mockResolvedValueOnce(urls);
+      mockedFilterTopicsUrls.mockReturnValueOnce(urls);
+
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        statusText: "Internal Server Error",
+      });
+
+      mockedGetSectionParentUrl.mockReturnValue(null);
+
+      await expect(fetchDocEntries("dev")).rejects.toThrow(`Failed to fetch ${urls[0]}: 500 Internal Server Error`);
+      expect(mockedShowToast).not.toHaveBeenCalled();
     });
 
     it("should handle empty sitemap", async () => {

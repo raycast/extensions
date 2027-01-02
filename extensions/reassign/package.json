@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "reassign",
   "title": "Reassign",
-  "description": "View your Reassign day planner agenda, add time blocks in plain words, check off your plan, and on macOS see the current block in the menu bar.",
+  "description": "View your Reassign day planner agenda, add activities in plain words, check off your plan, and on macOS see the current activity in the menu bar.",
   "icon": "icon.png",
   "author": "smuk3c",
   "categories": [
@@ -17,13 +17,19 @@
     {
       "name": "agenda",
       "title": "Agenda",
-      "description": "See your plan for the day or the week, and check off past blocks.",
+      "description": "See your plan for the day or the week, and check off past activities.",
       "mode": "view"
     },
     {
       "name": "add",
-      "title": "Add Block",
-      "description": "Capture an idea in your Inbox or schedule a block with a time or duration.",
+      "title": "Add Activity",
+      "description": "Save an activity to your Inbox, or schedule it with a time or duration.",
+      "keywords": [
+        "block",
+        "idea",
+        "task",
+        "event"
+      ],
       "mode": "view",
       "arguments": [
         {
@@ -51,19 +57,26 @@
     {
       "name": "inbox",
       "title": "Inbox",
-      "description": "See the ideas you saved without a time, and give them a slot.",
+      "description": "See the activities you saved without a time, and give them a slot.",
+      "keywords": [
+        "idea"
+      ],
       "mode": "view"
     },
     {
       "name": "search",
-      "title": "Search Blocks",
-      "description": "Find blocks by name across your schedule.",
+      "title": "Search Activities",
+      "description": "Find activities by name across your schedule.",
+      "keywords": [
+        "block",
+        "event"
+      ],
       "mode": "view",
       "arguments": [
         {
           "name": "query",
           "type": "text",
-          "placeholder": "Search blocks",
+          "placeholder": "Search activities",
           "required": false
         }
       ]
@@ -71,7 +84,7 @@
     {
       "name": "now",
       "title": "Now",
-      "description": "Show the current block and the next blocks in the menu bar. macOS only.",
+      "description": "Show the current activity and the next activities in the menu bar. macOS only.",
       "mode": "menu-bar",
       "interval": "10m"
     }
@@ -80,8 +93,8 @@
     {
       "name": "showBlockName",
       "title": "Menu Bar",
-      "label": "Show the block name in the menu bar",
-      "description": "Turn this off to show only the end time. Your block names stay hidden when you share your screen. macOS only.",
+      "label": "Show the activity name in the menu bar",
+      "description": "Turn this off to show only the end time. Your activity names stay hidden when you share your screen. macOS only.",
       "type": "checkbox",
       "default": false,
       "required": false
