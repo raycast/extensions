@@ -1,5 +1,9 @@
 # Vivaldi Changelog
 
+## [Fix New Tab Crash] - {PR_MERGE_DATE}
+
+- Fix: New Tab crashed when the list of profiles changed, e.g. on first use
+
 ## [Fix Search With Special Characters] - 2026-11-05
 
 - Fix: searching history for text with an apostrophe failed with an SQL error
