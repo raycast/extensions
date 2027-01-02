@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "automatio",
+    title: "Automatio",
+    description:
+      "Search the web, read a page as Markdown and take screenshots of pages from your AI assistant. Server run by Automatio. Hosted Streamable HTTP server at https://automatio.ai/api/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. The sign-in page shows what the connection may do and lets you choose a daily spending limit. The server also has other research tools, and a cloud browser and tasks for the Automatio agent can be switched on there. An Automatio account is required and calls use its credits: 1 credit for a search or a page, 2 for a screenshot. A new account starts with 1,000 credits and needs no card; paid plans start at $18 a month.",
+    icon: "automatio.png",
+    homepage: "https://automatio.ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://automatio.ai/api/v1/mcp"],
+    },
+    remoteUrl: "https://automatio.ai/api/v1/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
