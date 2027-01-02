@@ -71,10 +71,43 @@ export async function findZone(name: string): Promise<{ zone: string; ns: string
   }
 }
 
+const addressesOf = async (names: string[]) =>
+  (await Promise.all(names.slice(0, 3).map((name) => ask(pub, name, "A")))).flat();
+
+/** The NS records the parent zone hands out right now. Resolver caches can lag behind a nameserver change. */
+async function queryDelegation(zone: string): Promise<string[]> {
+  const labels = zone.split(".");
+  for (let i = 1; i < labels.length; i++) {
+    const parents = await ask(pub, labels.slice(i).join("."), "NS");
+    if (!parents.length) continue;
+    const [server] = await addressesOf(parents);
+    if (!server) return [];
+    // Node cannot read referrals, so this needs dig.
+    const args = [`@${server}`, zone, "NS", "+norecurse", "+noall", "+answer", "+authority", "+time=3", "+tries=2"];
+    const { out } = await run("/usr/bin/dig", args, 8000);
+    return out.split("\n").flatMap((line) => {
+      const [owner, , , type, target] = line.split(/\s+/);
+      return type === "NS" && owner.toLowerCase() === `${zone}.` ? [target.replace(/\.$/, "").toLowerCase()] : [];
+    });
+  }
+  return [];
+}
+
+// One check asks for the same zone dozens of times, so remember the answer for a few seconds.
+const delegations = new Map<string, { at: number; ns: Promise<string[]> }>();
+function delegation(zone: string): Promise<string[]> {
+  const cached = delegations.get(zone);
+  if (cached && Date.now() - cached.at < 5000) return cached.ns;
+  const ns = queryDelegation(zone);
+  delegations.set(zone, { at: Date.now(), ns });
+  return ns;
+}
+
 async function serversFor(name: string, mode: Mode): Promise<Resolver> {
   if (mode === "public") return pub;
   const found = await findZone(name);
-  const ips = (await Promise.all((found?.ns ?? []).slice(0, 3).map((ns) => ask(pub, ns, "A")))).flat();
+  const current = found ? await delegation(found.zone) : [];
+  const ips = await addressesOf(current.length ? current : (found?.ns ?? []));
   if (!ips.length) throw new Error(`No authoritative nameserver found for ${name}`);
   return resolver(ips);
 }
@@ -120,7 +153,8 @@ export async function checkDns(host: string, mode: Mode): Promise<Row[]> {
   const ns = guard("NS", async () => {
     const found = await findZone(host);
     if (!found) return [row("NS", "none", "error", "No zone found. Is the domain registered and delegated?")];
-    return found.ns.sort().map((v) => row("NS", v, "info", `zone ${found.zone}`));
+    const names = mode === "public" ? found.ns : await ask(await serversFor(found.zone, mode), found.zone, "NS");
+    return names.sort().map((v) => row("NS", v, "info", `zone ${found.zone}`));
   });
   return (await Promise.all([addresses("A"), addresses("AAAA"), simple("CNAME", host), ns])).flat();
 }
@@ -354,7 +388,11 @@ export const RESOLVERS: [string, string, string][] = [
 export type Answer = { name: string; region: string; ip: string; values?: string[]; error?: string };
 
 export async function propagation(host: string, type: RecordType) {
-  const expected = await lookup(host, type, "authoritative");
+  // The resolvers are still worth showing when the authoritative servers cannot be reached.
+  const reference = lookup(host, type, "authoritative").then(
+    (expected) => ({ expected, expectedError: undefined }),
+    (error: Error) => ({ expected: undefined, expectedError: error.message }),
+  );
   const answers: Answer[] = await Promise.all(
     RESOLVERS.map(async ([name, region, ip]) => {
       try {
@@ -364,7 +402,7 @@ export async function propagation(host: string, type: RecordType) {
       }
     }),
   );
-  return { expected, answers };
+  return { ...(await reference), answers };
 }
 
 // Known services, matched against MX targets and reverse DNS names.

@@ -6,8 +6,9 @@ import { useHostInput } from "./use-host-input";
 
 const TYPES: RecordType[] = ["A", "AAAA", "CNAME", "MX", "NS", "TXT"];
 
-function status(answer: Answer, expected: string[]) {
+function status(answer: Answer, expected?: string[]) {
   if (answer.error) return { icon: Icon.QuestionMarkCircle, color: Color.SecondaryText, text: "no answer" };
+  if (!expected) return { icon: Icon.Circle, color: Color.SecondaryText, text: "not compared" };
   const same = [...(answer.values ?? [])].sort().join("\n") === [...expected].sort().join("\n");
   return same
     ? { icon: Icon.CheckCircle, color: Color.Green, text: "matches" }
@@ -22,15 +23,18 @@ export function PropagationList({ initial }: { initial?: string }) {
   const matching = shown?.answers.filter((a) => status(a, shown.expected).text === "matches").length;
   const join = (values: string[]) => values.join(", ") || "none";
 
+  const retry = (
+    <Action
+      title="Check Again"
+      icon={Icon.ArrowClockwise}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
+      onAction={revalidate}
+    />
+  );
   const actions = (value: string) => (
     <ActionPanel>
       <Action.CopyToClipboard content={value} />
-      <Action
-        title="Check Again"
-        icon={Icon.ArrowClockwise}
-        shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={revalidate}
-      />
+      {retry}
     </ActionPanel>
   );
 
@@ -54,14 +58,27 @@ export function PropagationList({ initial }: { initial?: string }) {
           icon={error ? Icon.XMarkCircle : Icon.Globe}
           title={error ? "Lookup failed" : host ? "Checking…" : "Enter a domain"}
           description={error?.message}
+          actions={error && <ActionPanel>{retry}</ActionPanel>}
         />
       )}
       {shown && (
         <>
           <List.Section title="Authoritative">
-            <List.Item icon={Icon.Star} title={join(shown.expected)} actions={actions(join(shown.expected))} />
+            {shown.expected ? (
+              <List.Item icon={Icon.Star} title={join(shown.expected)} actions={actions(join(shown.expected))} />
+            ) : (
+              <List.Item
+                icon={{ source: Icon.XMarkCircle, tintColor: Color.Red }}
+                title="Lookup failed"
+                subtitle={shown.expectedError}
+                actions={actions(shown.expectedError ?? "")}
+              />
+            )}
           </List.Section>
-          <List.Section title="Public Resolvers" subtitle={`${matching} of ${shown.answers.length} match`}>
+          <List.Section
+            title="Public Resolvers"
+            subtitle={shown.expected && `${matching} of ${shown.answers.length} match`}
+          >
             {shown.answers.map((a) => {
               const s = status(a, shown.expected);
               const value = a.error ?? join(a.values ?? []);
