@@ -1,70 +1,62 @@
 import {
   Action,
   ActionPanel,
+  Alert,
+  confirmAlert,
+  type LaunchProps,
+  useNavigation,
   environment,
-  getPreferenceValues,
-  openExtensionPreferences,
+  Detail,
   Form,
+  Icon,
+  Keyboard,
+  openExtensionPreferences,
   showToast,
   Toast,
-  Keyboard,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { promisify } from "node:util";
-import { spawn, execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { prepareHelper } from "./vpn-helper";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { type Credentials, useProxy } from "./proxy";
+import { statusPanel } from "./status-panel";
 
-const cwd = environment.supportPath;
-const python = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"].find(existsSync);
-const statusLabels: Record<string, string> = {
-  connected: "Connected",
-  connecting: "Connecting",
-  offline: "Disconnected",
-};
-type Values = { password: string; response?: string };
-
-async function readStatus() {
-  if (!python) return { label: "Homebrew Python missing", port: undefined };
-  const helper = await prepareHelper(cwd);
-  const { stdout } = await promisify(execFile)(python, ["-I", "-B", helper, "status"], { cwd, timeout: 4000 });
-  const [state, port] = stdout.trim().split(" ");
-  return { label: statusLabels[state] ?? "Unknown", port, helper };
+function useDuration(started?: number) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!started) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [started]);
+  if (!started) return;
+  const seconds = Math.max(0, Math.floor(now / 1000) - started);
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
 }
 
-export default function Command() {
-  const settings = getPreferenceValues<Preferences>();
-  const port = settings.port?.trim() || "21080";
-  const [password, setPassword] = useState("");
-  const [response, setResponse] = useState("");
-  const [operation, setOperation] = useState<"Connecting" | "Disconnecting">();
-  const busy = Boolean(operation);
-  const { data, error, isLoading, revalidate } = usePromise(readStatus);
-  const helper = error ? undefined : data?.helper;
-  const activePort = error ? undefined : data?.port;
-  const status = operation ?? (error ? "Unknown" : (data?.label ?? "Checking status"));
+function PreferencesAction() {
+  return (
+    <Action
+      title="Open Extension Preferences"
+      icon={Icon.Gear}
+      onAction={openExtensionPreferences}
+      shortcut={{ modifiers: ["cmd", "shift"], key: "," }}
+    />
+  );
+}
 
+function LoginForm({ proxy, pushed = false }: { proxy: ReturnType<typeof useProxy>; pushed?: boolean }) {
+  const { gateway, address, settings, perform } = proxy;
+  const { pop } = useNavigation();
+  const [submitting, setSubmitting] = useState(false);
+  const busy = submitting || proxy.busy;
+  const mounted = useRef(true);
   useEffect(() => {
-    if (!activePort || busy || isLoading) return;
-    const timer = setTimeout(() => void revalidate(), 5000);
-    return () => clearTimeout(timer);
-  }, [activePort, busy, isLoading, revalidate]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  function refresh() {
-    if (!busy && !isLoading) void revalidate();
-  }
-
-  async function connect(values: Values) {
-    if (busy || isLoading) return;
-    if (!python) {
-      await showToast({ style: Toast.Style.Failure, title: "Run brew install python first" });
-      return;
-    }
-    if (!helper) {
-      await showToast({ style: Toast.Style.Failure, title: "Helper unavailable. Refresh status to retry." });
-      return;
-    }
+  async function connect(values: Credentials) {
     if (!values.password || (settings.useResponse && !/^[0-9]{6}$/.test(values.response ?? ""))) {
       await showToast({
         style: Toast.Style.Failure,
@@ -72,89 +64,119 @@ export default function Command() {
       });
       return;
     }
-    setOperation("Connecting");
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Connecting" });
-    const child = spawn(python, ["-I", "-B", helper], { cwd, detached: true, stdio: ["pipe", "pipe", "ignore"] });
-    child.stdin.on("error", () => {});
-    child.stdin.end(JSON.stringify({ ...settings, ...values, port }) + "\n");
-    let pending = "";
-    let done = false;
-    const finish = (ok: boolean, message: string) => {
-      if (done) return;
-      done = true;
-      if (ok) {
-        setPassword("");
-        setResponse("");
-      }
-      toast.style = ok ? Toast.Style.Success : Toast.Style.Failure;
-      toast.title = message;
-      setOperation(undefined);
-      void revalidate();
-      child.unref();
-      child.stdout.destroy();
-    };
-    child.on("error", () => finish(false, "Could not start the helper"));
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      pending += chunk;
-      const end = pending.indexOf("\n");
-      if (end === -1) return;
-      const status = pending.slice(0, end).trim();
-      finish(status === "OK", status === "OK" ? `Connected · SOCKS5 127.0.0.1:${port}` : status);
-    });
-    child.on("close", () => finish(false, "Proxy failed to start"));
-  }
-
-  function disconnect() {
-    if (!python || !helper || busy || isLoading) return;
-    setOperation("Disconnecting");
-    execFile(python, ["-I", "-B", helper, "stop"], { cwd, timeout: 6500 }, (error, output) => {
-      setOperation(undefined);
-      void revalidate();
-      void showToast({
-        style: error ? Toast.Style.Failure : Toast.Style.Success,
-        title: error ? output.trim() || "Could not disconnect" : "Disconnected",
-      });
-    });
+    setSubmitting(true);
+    try {
+      if ((await perform("connect", values)) && pushed && mounted.current) pop();
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <Form
       enableDrafts={false}
-      isLoading={busy || isLoading}
+      isLoading={busy}
       actions={
         <ActionPanel>
-          {!activePort && <Action.SubmitForm title="Connect Proxy" onSubmit={connect} />}
-          {activePort && <Action title="Disconnect Proxy" onAction={disconnect} />}
-          <Action title="Refresh Status" onAction={refresh} shortcut={Keyboard.Shortcut.Common.Refresh} />
-          <Action
-            title="Open Extension Preferences"
-            onAction={openExtensionPreferences}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "," }}
-          />
+          {!busy && <Action.SubmitForm title="Connect Proxy" icon={Icon.Plug} onSubmit={connect} />}
+          <PreferencesAction />
         </ActionPanel>
       }
     >
-      <Form.Description text={`${status} · SOCKS5 127.0.0.1:${activePort ?? port}`} />
-      {!activePort && <Form.Description title="Gateway" text={settings.gateway} />}
-      {!activePort && (
-        <Form.PasswordField
-          id="password"
-          title="Password"
-          placeholder="VPN password"
-          value={password}
-          onChange={setPassword}
-        />
+      <Form.Description title="OpenConnect" text={busy ? "Connecting" : "Sign in to connect"} />
+      <Form.Description title="Gateway" text={gateway} />
+      <Form.Description title="SOCKS5" text={address} />
+      <Form.Separator />
+      <Form.PasswordField id="password" title="Password" placeholder="VPN password" />
+      {settings.useResponse && (
+        <Form.PasswordField id="response" title="Response" placeholder="Six-digit one-time code" />
       )}
-      {!activePort && settings.useResponse && (
-        <Form.PasswordField
-          id="response"
-          title="Response"
-          placeholder="Six-digit one-time code"
-          value={response}
-          onChange={setResponse}
-        />
-      )}
+      <Form.Description title="Session" text="Kept in memory only. Passwords and codes are never saved." />
     </Form>
   );
+}
+
+export default function Command({ launchContext }: LaunchProps<{ launchContext: { resume?: boolean } }>) {
+  const proxy = useProxy();
+  const { status, label, traffic, active, saved, address, gateway, perform, refresh, busy } = proxy;
+  const duration = useDuration(active ? status?.started : undefined);
+  const { push } = useNavigation();
+  const resumeOnLaunch = useRef(launchContext?.resume === true);
+  useEffect(() => {
+    if (!resumeOnLaunch.current || !status) return;
+    resumeOnLaunch.current = false;
+    if (saved) void perform("resume");
+  }, [status, saved, perform]);
+
+  async function signOut() {
+    const confirmed = await confirmAlert({
+      title: "Sign Out of OpenConnect?",
+      message: active
+        ? "This disconnects the proxy and ends your session. You’ll need to sign in again."
+        : "This clears your local session. You’ll need to sign in again.",
+      primaryAction: { title: "Sign Out", style: Alert.ActionStyle.Destructive },
+    });
+    if (confirmed) await perform("logout");
+  }
+
+  if (status?.state === "empty") return <LoginForm proxy={proxy} />;
+
+  const actions = (
+    <ActionPanel>
+      {!busy && saved && (
+        <Action
+          title="Connect Proxy"
+          icon={Icon.Plug}
+          onAction={async () => {
+            await perform("resume");
+          }}
+        />
+      )}
+      {!busy && active && (
+        <Action
+          title="Disconnect Proxy"
+          icon={Icon.Power}
+          onAction={async () => {
+            await perform("stop");
+          }}
+        />
+      )}
+      {status?.state === "connected" && <Action.CopyToClipboard title="Copy Proxy Address" content={address} />}
+      <Action
+        title="Refresh Status"
+        icon={Icon.ArrowClockwise}
+        onAction={refresh}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
+      />
+      {!busy && saved && (
+        <Action title="Sign in Again" icon={Icon.Lock} onAction={() => push(<LoginForm proxy={proxy} pushed />)} />
+      )}
+      <PreferencesAction />
+      {!busy && (saved || (active && !!status?.started)) && (
+        <ActionPanel.Section>
+          <Action title="Sign out" icon={Icon.Logout} style={Action.Style.Destructive} onAction={signOut} />
+        </ActionPanel.Section>
+      )}
+    </ActionPanel>
+  );
+
+  const degraded = status?.state === "degraded";
+  const mode = busy ? "pending" : degraded || status?.error ? "error" : active ? "connected" : "offline";
+  const description = {
+    pending: "Please wait…",
+    connected: "SOCKS5 proxy is ready",
+    offline: "Session kept in memory",
+    error: degraded ? "Checking local proxy…" : "Check proxy settings",
+  }[mode];
+  const panel = statusPanel({
+    label,
+    description,
+    mode,
+    gateway,
+    address,
+    duration,
+    traffic,
+    dark: environment.appearance === "dark",
+  });
+  return <Detail isLoading={busy} actions={actions} markdown={status?.error ? panel + "\n\n" + status.error : panel} />;
 }

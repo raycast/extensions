@@ -22,8 +22,12 @@ Open **Manage OpenConnect Proxy** in Raycast and set these preferences once.
 
 ## Usage
 
-1. Enter your password and six-digit code (if enabled), then press Return.
-2. Once connected, point your app’s SOCKS5 proxy to `127.0.0.1:21080` or your configured port.
-3. Press **⌘ R** to refresh the status. Select **Disconnect Proxy** when finished.
+1. Sign in with your password and one-time code (if enabled).
+2. Point your app’s SOCKS5 proxy to `127.0.0.1:21080` or your configured port.
+3. Add **OpenConnect Proxy** in **Manage Widgets** to connect or disconnect from Raycast’s root search.
 
-Failed attempts keep your input in the open form. Passwords and codes are cleared on success and never saved to disk. Browser SSO and push approvals are unsupported.
+**Disconnect Proxy** keeps your session in helper memory for up to eight hours while disconnected. Reconnect from the command or widget until the session expires or the helper exits. Passwords and one-time codes are never saved.
+
+If the local proxy stops responding, the extension tries to recover up to twice in five minutes. Manual disconnects stay offline.
+
+Use **⌘ K → Sign out** to clear the session. When connected, this also requests gateway logout. Browser SSO and push approvals are unsupported.
