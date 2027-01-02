@@ -1,0 +1,86 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "domain-toolkit",
+  "title": "Domain Toolkit",
+  "description": "Check DNS, SPF, DMARC, DKIM, certificates, web and mail host, whois and DNS propagation of any domain.",
+  "icon": "icon.png",
+  "author": "dominicpratt",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Web"
+  ],
+  "commands": [
+    {
+      "name": "check",
+      "title": "Check Domain",
+      "description": "Check DNS, mail, web, hosting and whois of a domain",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "domain",
+          "placeholder": "domain, URL or email",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "propagation",
+      "title": "Check DNS Propagation",
+      "description": "Compare a record across public resolvers worldwide",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "domain",
+          "placeholder": "domain, URL or email",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "selectors",
+      "title": "Extra DKIM Selectors",
+      "description": "Comma-separated selectors to try in addition to the common ones",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "mail2024, s2025"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "keywords": [
+    "dns",
+    "mx",
+    "spf",
+    "dmarc",
+    "dkim",
+    "whois",
+    "ssl",
+    "hosting",
+    "propagation"
+  ]
+}
