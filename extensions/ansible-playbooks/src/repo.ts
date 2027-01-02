@@ -72,6 +72,9 @@ export function playbooks(repo: string, dir: string): Playbook[] {
   );
 }
 
+/** README shortcuts may only call these, never another program or a script in the repository. */
+const ANSIBLE_BINARIES = ["ansible", "ansible-playbook", "ansible-inventory", "ansible-galaxy", "ansible-lint"];
+
 export function shortcuts(repo: string): Shortcut[] {
   const block = read(join(repo, "README.md")).match(/## Shortcuts\s+```bash\n([\s\S]*?)```/)?.[1] ?? "";
   const result: Shortcut[] = [];
@@ -80,7 +83,7 @@ export function shortcuts(repo: string): Shortcut[] {
     if (line.startsWith("# ")) title = line.slice(2);
     else if (line.startsWith("ansible")) {
       const args = parseArguments(line);
-      if (args) result.push({ title: title || line, args });
+      if (args && ANSIBLE_BINARIES.includes(args[0])) result.push({ title: title || line, args });
     }
   }
   return result;
@@ -96,15 +99,16 @@ export function inventory(repo: string, option?: string): { groups: string[]; ho
   const groups = new Set<string>();
   const hosts = new Set<string>();
   let isHostSection = true;
-  for (const line of configured ? read(resolve(repo, expand(configured))).split("\n") : []) {
+  for (const raw of configured ? read(resolve(repo, expand(configured))).split("\n") : []) {
+    const line = raw.trim();
     const section = line.match(/^\[([\w.-]+)(:\w+)?\]/);
     if (section) {
       groups.add(section[1]);
       isHostSection = !section[2];
       continue;
     }
-    // A colon after the name means YAML, which is not parsed
-    const host = line.match(/^([A-Za-z0-9][\w.-]*)(\s|$)/);
+    // Accepts "host:port"; any other colon after the name means YAML, which is not parsed
+    const host = line.match(/^([A-Za-z0-9][\w.-]*)(:\d+)?(\s|$)/);
     if (host && isHostSection) hosts.add(host[1]);
   }
   return { groups: [...groups], hosts: [...hosts] };
@@ -151,4 +155,6 @@ export const command = (path: string, options: CommandOptions = {}) => [
 ];
 
 /** Only commands that cannot change anything run without confirmation. */
-export const isReadOnly = (args: string[]) => args.includes("--check") || args[args.indexOf("-m") + 1] === "ping";
+export const isReadOnly = ([binary, ...args]: string[]) =>
+  (binary === "ansible" || binary === "ansible-playbook") &&
+  (args.includes("--check") || (binary === "ansible" && args[args.indexOf("-m") + 1] === "ping"));

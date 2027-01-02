@@ -40,7 +40,8 @@ in the playbook are found automatically.
     |---|---|
     | `packages` | Install packages |
 
-Commands starting with `ansible` in a `bash` block under `## Shortcuts` become list items. The comment above a command is
+Commands in a `bash` block under `## Shortcuts` become list items if they call `ansible`, `ansible-playbook`,
+`ansible-inventory`, `ansible-galaxy` or `ansible-lint`. The comment above a command is
 its title. They run without a shell, so lines with pipes, redirects or variables are left out.
 
     ## Shortcuts
@@ -52,7 +53,7 @@ its title. They run without a shell, so lines with pipes, redirects or variables
 
 ## Running
 
-Everything except dry runs (`--check`) and `-m ping` asks for confirmation.
+Everything except dry runs (`--check`) and `ansible … -m ping` asks for confirmation.
 
 Runs started in Raycast continue when you close the window, and a notification reports the result. They cannot ask for
 input such as passwords or SSH passphrases. Use an SSH agent, or run those in your terminal. macOS asks once for

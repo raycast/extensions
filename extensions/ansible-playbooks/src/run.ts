@@ -1,4 +1,4 @@
-import { spawn } from "child_process";
+import { execFileSync, spawn } from "child_process";
 import {
   chmodSync,
   closeSync,
@@ -86,17 +86,27 @@ function parseVariables(text: string): Record<string, string> {
   return Object.fromEntries(pairs.flatMap((m) => (m ? [[m[1], m[2].trim()]] : [])));
 }
 
+/**
+ * macOS reuses process IDs, so the PID alone does not identify a run. Its shell carries the run's exit file
+ * as an argument, which no other process does.
+ */
+function isAlive(run: Run): boolean {
+  try {
+    const processLine = execFileSync("/bin/ps", ["-ww", "-o", "command=", "-p", String(run.pid)], { encoding: "utf8" });
+    return processLine.includes(`${run.id}.exit`);
+  } catch {
+    return false; // ps fails if there is no such process
+  }
+}
+
 export function status(dir: string, run: Run): Status {
   const exit = () => (existsSync(exitFile(dir, run.id)) ? readFileSync(exitFile(dir, run.id), "utf8").trim() : "");
   let code = exit();
   if (!code) {
-    try {
-      process.kill(run.pid, 0);
-      return "running";
-    } catch {
-      code = exit();
-      if (!code) return "aborted";
-    }
+    if (isAlive(run)) return "running";
+    // The run may have finished between the two checks
+    code = exit();
+    if (!code) return "aborted";
   }
   return code === "0" ? "ok" : "failed";
 }
@@ -117,6 +127,7 @@ export function listRuns(dir: string): Run[] {
 
 /** Like Ctrl-C in a terminal: SIGINT to the whole process group. */
 export function cancel(run: Run) {
+  if (!isAlive(run)) return;
   process.kill(-run.pid, "SIGINT");
 }
 
