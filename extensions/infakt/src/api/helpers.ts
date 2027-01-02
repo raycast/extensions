@@ -12,13 +12,16 @@ export const ApiPaths = {
   products: "/products.json",
   vat_rates: "/vat_rates.json",
   bank_accounts: "/bank_accounts.json",
+  costs: "/documents/costs.json",
   vat_exemptions: "/vat_exemptions.json",
   vat_exemptions_selected: "/vat_exemptions/selected.json",
 };
 
 const { xApiKey } = getPreferenceValues<Preferences>();
 
+export const ApiKeyHeader = { "X-inFakt-ApiKey": xApiKey };
+
 export const ApiHeaders = {
-  "X-inFakt-ApiKey": xApiKey,
+  ...ApiKeyHeader,
   "Content-Type": "application/json",
 };

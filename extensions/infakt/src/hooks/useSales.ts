@@ -1,7 +1,7 @@
 import { format, startOfMonth, subMonths } from "date-fns";
 
 import { useInvoices } from "@/hooks/useInvoices";
-import { type Amounts, monthlySales } from "@/utils/widgets";
+import { type Amounts, WIDGET_TIME_LIMIT, monthlySales } from "@/utils/widgets";
 
 type Options = {
   today: Date;
@@ -14,7 +14,12 @@ type Options = {
 
 export function useSales({ execute, ...options }: Options) {
   const since = format(startOfMonth(subMonths(options.today, options.months - 1)), "yyyy-MM-dd");
-  const { invoicesData, ...rest } = useInvoices({ filters: { "q[invoice_date_gteq]": since }, loadAll: true, execute });
+  const { invoicesData, ...rest } = useInvoices({
+    filters: { "q[invoice_date_gteq]": since },
+    loadAll: true,
+    timeLimit: WIDGET_TIME_LIMIT,
+    execute,
+  });
 
   return { ...rest, salesData: monthlySales(invoicesData, options) };
 }

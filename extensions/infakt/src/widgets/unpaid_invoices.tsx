@@ -1,22 +1,13 @@
 import { format, startOfToday } from "date-fns";
 
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  LaunchType,
-  Widget,
-  confirmAlert,
-  getPreferenceValues,
-  launchCommand,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget, confirmAlert, getPreferenceValues } from "@raycast/api";
 
 import { ApiInvoice } from "@/api/invoice";
 import { ActionsWidget } from "@/components/widgets/ActionsWidget";
 import { useUnpaidInvoices } from "@/hooks/useUnpaidInvoices";
 import { InvoiceObject } from "@/types/invoice";
 import { InvoiceLaunchContext } from "@/types/widget";
+import { openCommand } from "@/utils/commands";
 import { formatPrice } from "@/utils/formatters";
 import { invoiceClientLabel } from "@/utils/labels";
 import { withToast } from "@/utils/toast";
@@ -92,13 +83,9 @@ export default function UnpaidInvoices() {
                 title="Show Invoice"
                 icon={Icon.AppWindowSidebarRight}
                 onAction={() =>
-                  launchCommand({
-                    name: "search_invoices",
-                    type: LaunchType.UserInitiated,
-                    context: {
-                      invoice: { uuid: invoice.uuid, number: invoice.number },
-                    } satisfies InvoiceLaunchContext,
-                  })
+                  openCommand("search_invoices", {
+                    invoice: { uuid: invoice.uuid, number: invoice.number },
+                  } satisfies InvoiceLaunchContext)
                 }
               />
               <Action title="Set as Paid Today" icon={Icon.BankNote} onAction={() => setAsPaid(invoice)} />
