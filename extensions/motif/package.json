@@ -1,0 +1,117 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "motif",
+  "title": "Motif",
+  "description": "Search UI components on your machine, open them live, and answer coding agent proposals. Requires the Motif CLI or app.",
+  "icon": "icon.png",
+  "author": "yosofb",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Design Tools"
+  ],
+  "commands": [
+    {
+      "name": "search-components",
+      "title": "Search Components",
+      "subtitle": "Motif",
+      "description": "Find a UI component by what it does, from every library you have added.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "type": "text",
+          "placeholder": "3d tilt card",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "open-motif",
+      "title": "Open Motif",
+      "subtitle": "Motif",
+      "description": "Open the Motif app, or the gallery in your browser when the app is not installed.",
+      "mode": "no-view"
+    },
+    {
+      "name": "shortlists",
+      "title": "Shortlists",
+      "subtitle": "Motif",
+      "description": "Compare the options your coding agent proposed, then pick one or reject them all.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "id",
+          "type": "text",
+          "placeholder": "Shortlist #",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "agent-picks",
+      "title": "Recent Agent Picks",
+      "subtitle": "Motif",
+      "description": "See the components your coding agent chose by itself, and what it passed over.",
+      "mode": "view"
+    },
+    {
+      "name": "add-library",
+      "title": "Add Library",
+      "subtitle": "Motif",
+      "description": "Add a popular component library, or any repository, registry or folder.",
+      "mode": "view"
+    },
+    {
+      "name": "waiting-shortlists",
+      "title": "Waiting Shortlists",
+      "subtitle": "Motif",
+      "description": "Show in the menu bar how many proposals wait for your answer. Hidden when there are none.",
+      "mode": "menu-bar",
+      "interval": "5m",
+      "disabledByDefault": true
+    }
+  ],
+  "preferences": [
+    {
+      "name": "motifPath",
+      "title": "Motif Command",
+      "description": "Path to the motif command. Leave empty to find it automatically.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "/opt/homebrew/bin/motif"
+    },
+    {
+      "name": "dataDirectory",
+      "title": "Data Directory",
+      "description": "Where motif keeps its index, the same as its --home option. Leave empty for the default.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/Library/Application Support/motif"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.8.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "format": "prettier --write .",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}
