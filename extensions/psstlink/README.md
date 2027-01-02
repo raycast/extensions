@@ -20,6 +20,16 @@ You can also use PsstLink from the website, connect assistants via [MCP](https:/
 
 This extension brings the same link-creation flow into Raycast so you can share a secret from the launcher without opening a browser tab.
 
+## Why PsstLink (not another one-time-secret extension)?
+
+Raycast already has extensions for other one-time secret services (for example **OTS**, **Yopass**, **Password Link**, and **One-Time Secret**). Those integrate with **third-party** APIs and hosting. This extension targets **[PsstLink](https://psstlink.com/)** specifically:
+
+- **First-party service** — Links are created on `psstlink.com` (or a self-hosted instance via **PsstLink Base URL**), not on ots.sniptt.com, Yopass, or similar backends.
+- **Same crypto as the website** — Encryption runs in the extension before upload; the decryption key stays in the URL `#` fragment, matching the PsstLink web app and [MCP server](https://psstlink.com/connect).
+- **PsstLink-specific options** — Expiry presets and optional passphrase align with PsstLink’s `/api/slips` API, not another provider’s limits or auth model.
+
+Users who already rely on PsstLink (or Alba Web Studio’s hosted instance) need a dedicated Raycast command rather than a new backend inside an unrelated extension.
+
 ## Requirements
 
 - [Raycast](https://raycast.com/) (macOS or Windows)
@@ -33,7 +43,7 @@ This extension brings the same link-creation flow into Raycast so you can share 
 
 1. Install the extension from **Raycast → Store** and search for **PsstLink**.
 
-2. If all you need is to Share Secrets, there's nothing else you need to do
+2. If all you need is to share secrets, there’s nothing else you need to configure.
 
 ## How to use
 
