@@ -1,0 +1,137 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "open-dev-tools",
+  "title": "Open Dev Tools",
+  "description": "Fix database connection strings, redact secrets, decode JWTs, and convert Kubernetes Secret YAML offline with Open Dev Tools.",
+  "icon": "icon.png",
+  "author": "jack2000-dev",
+  "categories": [
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "odtPath",
+      "type": "file",
+      "required": false,
+      "title": "Custom odt Binary Path",
+      "description": "Optional path to the Open Dev Tools CLI (odt) binary if installed in a non-standard location."
+    }
+  ],
+  "commands": [
+    {
+      "name": "auto-detect",
+      "title": "Auto Detect Clipboard",
+      "subtitle": "Open Dev Tools",
+      "description": "Detect clipboard content offline and open the best matching Open Dev Tools utility.",
+      "keywords": [
+        "auto",
+        "detect",
+        "clipboard",
+        "offline",
+        "devutils"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "fix-connection-string",
+      "title": "Fix Connection String",
+      "subtitle": "Open Dev Tools",
+      "description": "Parse, auto-fix special characters, and export database connection strings offline.",
+      "keywords": [
+        "postgres",
+        "postgresql",
+        "mongodb",
+        "redis",
+        "mysql",
+        "mssql",
+        "dsn",
+        "uri",
+        "database"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "scrub-secrets",
+      "title": "Secret Scrubber",
+      "subtitle": "Open Dev Tools",
+      "description": "Paste and redact API keys, tokens, PEM keys, and credentials offline.",
+      "keywords": [
+        "redact",
+        "sanitize",
+        "secrets",
+        "api key",
+        "token",
+        "pii",
+        "logs"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "decode-jwt",
+      "title": "Decode JWT / Auth Header",
+      "subtitle": "Open Dev Tools",
+      "description": "Inspect JWT claims and Authorization headers offline with sensitive fields redacted.",
+      "keywords": [
+        "jwt",
+        "bearer",
+        "basic",
+        "auth",
+        "token",
+        "claims"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "k8s-secret",
+      "title": "Kubernetes Secret Codec",
+      "subtitle": "Open Dev Tools",
+      "description": "Decode or encode Kubernetes Secret YAML between data and stringData offline.",
+      "keywords": [
+        "k8s",
+        "kubernetes",
+        "secret",
+        "yaml",
+        "base64",
+        "stringData"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "open-tool",
+      "title": "Open Native App Tool",
+      "subtitle": "Open Dev Tools",
+      "description": "Jump straight to any tool in the native Open Dev Tools macOS application.",
+      "keywords": [
+        "open",
+        "app",
+        "env",
+        "json",
+        "diff"
+      ],
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.0",
+    "@types/node": "22.10.2",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.0.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
