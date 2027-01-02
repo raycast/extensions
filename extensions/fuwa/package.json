@@ -1,0 +1,72 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "fuwa",
+  "title": "Fuwa",
+  "description": "take screenshots with fuwa from Raycast. they land, with their preview, on the screen you're actually using.",
+  "icon": "extension-icon.png",
+  "author": "anth0ni3",
+  "categories": [
+    "Productivity",
+    "Media"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "capture-screen",
+      "title": "Capture Screen",
+      "subtitle": "Fuwa",
+      "description": "Capture the whole display your frontmost window is on.",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-selection",
+      "title": "Capture Area",
+      "subtitle": "Fuwa",
+      "description": "Drag out an area on the display your frontmost window is on.",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-text-last-capture",
+      "title": "Copy Text from Last Capture",
+      "subtitle": "Fuwa",
+      "description": "Read the text in your most recent capture and copy it.",
+      "mode": "no-view"
+    },
+    {
+      "name": "recent-captures",
+      "title": "Recent Captures",
+      "subtitle": "Fuwa",
+      "description": "Browse, copy and open the screenshots in Fuwa's save folder.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "saveFolder",
+      "title": "Save Folder",
+      "description": "Where to look for captures if Fuwa's own setting can't be read. Leave empty to use the Desktop.",
+      "type": "directory",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
