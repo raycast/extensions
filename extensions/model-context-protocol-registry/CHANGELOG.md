@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Paylane MCP Server] - {PR_MERGE_DATE}
+## [Add Paylane MCP Server] - 2027-01-02
 
 - Add Paylane to the official registry for USDC escrow deals on Base, including deliverable validation, settlement, release and expiry refunds. Uses real funds and unaudited contracts; settlement fees apply. Hosted Streamable HTTP server with no API key.
 
