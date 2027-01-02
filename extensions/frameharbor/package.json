@@ -1,0 +1,116 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "frameharbor",
+  "title": "FrameHarbor",
+  "description": "Copy camera cards to one or more drives and verify every file with the FrameHarbor app or CLI, including quick ingest, history, and folder layouts.",
+  "icon": "extension-icon.png",
+  "author": "yosofb",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Media",
+    "Productivity"
+  ],
+  "keywords": [
+    "camera",
+    "card",
+    "photo",
+    "video",
+    "ingest",
+    "import",
+    "backup",
+    "verify",
+    "sd card"
+  ],
+  "commands": [
+    {
+      "name": "ingest",
+      "title": "Ingest Card",
+      "subtitle": "FrameHarbor",
+      "description": "Copy a camera card to your destinations and verify every file.",
+      "mode": "view",
+      "keywords": [
+        "import",
+        "copy",
+        "offload",
+        "backup",
+        "camera",
+        "sd card",
+        "photos",
+        "video"
+      ]
+    },
+    {
+      "name": "history",
+      "title": "Ingest History",
+      "subtitle": "FrameHarbor",
+      "description": "Browse past ingests, see what was copied and verify the copies again.",
+      "mode": "view",
+      "keywords": [
+        "reports",
+        "verify",
+        "log",
+        "past imports",
+        "checksum"
+      ]
+    },
+    {
+      "name": "quick-ingest",
+      "title": "Quick Ingest",
+      "subtitle": "FrameHarbor",
+      "description": "Start copying the mounted card to your default destinations. Made for a hotkey.",
+      "mode": "no-view",
+      "keywords": [
+        "import",
+        "copy",
+        "offload",
+        "card",
+        "hotkey"
+      ]
+    },
+    {
+      "name": "defaults",
+      "title": "Ingest Defaults",
+      "subtitle": "FrameHarbor",
+      "description": "Choose the destinations, folder layout and eject behavior every ingest starts with.",
+      "mode": "view",
+      "keywords": [
+        "settings",
+        "destination",
+        "layout",
+        "folders",
+        "eject",
+        "configure"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "cliPath",
+      "title": "FrameHarbor CLI",
+      "description": "Only needed when the frameharbor command-line tool is somewhere unusual. The copy inside FrameHarbor.app and the usual install folders are found automatically.",
+      "type": "file",
+      "required": false
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
+  }
+}
