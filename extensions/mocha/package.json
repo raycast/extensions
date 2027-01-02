@@ -1,0 +1,100 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mocha",
+  "title": "Mocha",
+  "description": "Create, search, and complete personal tasks in Mocha or start a 25-minute focus timer.",
+  "icon": "extension-icon.png",
+  "author": "othmasgarcia",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "quick-add",
+      "title": "Quick Add Task",
+      "subtitle": "Mocha",
+      "description": "Save a task immediately. End with tomorrow at 3pm or today at 14:30 to set a due time.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "task",
+          "type": "text",
+          "placeholder": "Task, e.g. Review designs tomorrow at 3pm",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "add-task",
+      "title": "Add Task",
+      "subtitle": "Mocha",
+      "description": "Enter a task with optional notes and a due date.",
+      "mode": "view"
+    },
+    {
+      "name": "capture-selection",
+      "title": "Create Task from Selection",
+      "subtitle": "Mocha",
+      "description": "Review selected text and save it as a task.",
+      "mode": "view"
+    },
+    {
+      "name": "today",
+      "title": "Today’s Tasks",
+      "subtitle": "Mocha",
+      "description": "See tasks due today and mark them complete.",
+      "mode": "view"
+    },
+    {
+      "name": "search",
+      "title": "Search Tasks",
+      "subtitle": "Mocha",
+      "description": "Find open tasks by title and mark them complete.",
+      "mode": "view"
+    },
+    {
+      "name": "focus",
+      "title": "Start Focus Session",
+      "subtitle": "Mocha",
+      "description": "Start a local 25-minute focus timer in the menu bar.",
+      "mode": "no-view"
+    },
+    {
+      "name": "timer",
+      "title": "Focus Timer",
+      "subtitle": "Mocha",
+      "description": "See the remaining focus time or end a session.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "sign-out",
+      "title": "Sign out of Mocha",
+      "subtitle": "Mocha",
+      "description": "Remove the Mocha sign-in from Raycast on this Mac.",
+      "mode": "no-view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "latest",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "latest",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "eslint": "^9",
+    "prettier": "^3",
+    "typescript": "^5.8"
+  },
+  "license": "MIT"
+}
