@@ -84,7 +84,7 @@ function renderRingsSVG(
         ? `<text x="${cx}" y="97" text-anchor="middle" font-family="-apple-system,SF Pro Text,sans-serif" font-size="9.5" fill="#E6E9EF">${escapeXml(g.sub)}</text>`
         : "";
       return `
-  <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#8E96A4" stroke-opacity="0.22" stroke-width="6.5"/>
+  <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="6.5"/>
   <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${g.color}" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="${dash} ${circ.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>
   <text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="-apple-system,SF Pro Display,sans-serif" font-size="14" font-weight="700" fill="#E6E9EF">${pctText}</text>
   <text x="${cx}" y="83" text-anchor="middle" font-family="-apple-system,SF Pro Text,sans-serif" font-size="11" font-weight="600" fill="#E6E9EF">${escapeXml(g.label)}</text>${sub}`;
@@ -277,11 +277,11 @@ function buildStatusChart(raw: string): string {
   const gauges: { label: string; pct: number; color: string; sub?: string }[] =
     [];
   if (!Number.isNaN(cpuPct))
-    gauges.push({ label: "CPU", pct: cpuPct, color: "#3B82F6" });
+    gauges.push({ label: "CPU", pct: cpuPct, color: "#60A5FA" });
   if (!Number.isNaN(memPct))
-    gauges.push({ label: "Memory", pct: memPct, color: "#8B5CF6" });
+    gauges.push({ label: "Memory", pct: memPct, color: "#A78BFA" });
   if (!Number.isNaN(diskPct))
-    gauges.push({ label: "Disk", pct: diskPct, color: "#06B6D4" });
+    gauges.push({ label: "Disk", pct: diskPct, color: "#22D3EE" });
   if (!Number.isNaN(hitPct))
     gauges.push({ label: "Cache Hit", pct: hitPct, color: "#34D399" });
   if (gauges.length === 0) return "";
