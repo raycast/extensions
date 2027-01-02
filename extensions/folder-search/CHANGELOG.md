@@ -1,5 +1,9 @@
 # Folder Search Changelog
 
+## [Move Selection to Trash] - {PR_MERGE_DATE}
+
+- Move selected Finder items to the Trash from Move to a Folder after confirmation.
+
 ## [Cloud Folder Search Fix] - 2026-12-27
 
 - Preserve iCloud Drive and all File Provider folders with Filter Library Folders enabled, and count only eligible folders toward Maximum Results.
