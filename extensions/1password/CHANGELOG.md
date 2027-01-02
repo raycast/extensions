@@ -1,5 +1,9 @@
 # 1Password Changelog
 
+## [Copy and Paste Credentials of Server Items] - {PR_MERGE_DATE}
+
+- You can now copy and paste the username and password of Server items when using 1Password 8. Before, they only offered "Open in 1Password".
+
 ## [Faster Loading and Reliable Auto Renew] - 2026-12-20
 
 ### 💎 Improvements
