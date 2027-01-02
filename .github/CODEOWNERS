@@ -52,6 +52,7 @@
 /extensions/agent-ecosystem-map                                     @spyrae
 /extensions/agent-inbox                                             @0xFANGO
 /extensions/agent-usage                                             @natsustan @alexi-build @AdrianBonpin @GarrickZ2 @EDM115 @chingweih @natsustan @jakoss @Laughing0900 @ridemountainpig @BallerJay @daviccarneiro @DimiM99 @madamak
+/extensions/agentapigate                                            @agentapigate-dev
 /extensions/agentcfg                                                @jorgenosberg
 /extensions/ai-agency                                               @Marcin-91
 /extensions/ai-buddy-english-at-work                                @hoangtran2
@@ -331,7 +332,7 @@
 /extensions/bitfinex                                                @Yukaii
 /extensions/bitly-url-shortener                                     @blessanm86 @xmok @0xdhrv
 /extensions/bitrise                                                 @ofalvai @ubuntudroid
-/extensions/bitwarden                                               @jomifepe @daniel-stoneuk @pernielsentikaer @eth-p @YamenSharaf @undefinedzack @anirudhganwal06 @ivaarsson @gasparhabif @marinsokol @krambono @clins1994 @naokiiida @mabraithwaite @edobry @Just-Me-22 @sqlpha @deperdomo @chupi33
+/extensions/bitwarden                                               @jomifepe @daniel-stoneuk @pernielsentikaer @eth-p @YamenSharaf @undefinedzack @anirudhganwal06 @ivaarsson @gasparhabif @marinsokol @krambono @clins1994 @naokiiida @mabraithwaite @edobry @Just-Me-22 @sqlpha @deperdomo @chupi33 @narallee
 /extensions/bj-share                                                @AlexandreMT
 /extensions/bklit-analytics                                         @uixmat @pernielsentikaer
 /extensions/blackr                                                  @ipunkid @0xdhrv
@@ -2114,7 +2115,7 @@
 /extensions/motion-rosetta                                          @gersonsebastianx
 /extensions/mound-for-pile                                          @cr34t1ve
 /extensions/mouse-cursor-toggle                                     @Dhaiwat10
-/extensions/mouse-jiggle                                            @steveafrost
+/extensions/mouse-jiggle                                            @steveafrost @ViGeng
 /extensions/mousehunt-helper                                        @chesterhow
 /extensions/mouseless                                               @NextMerge
 /extensions/move-cursor-next-display                                @jsiu93
@@ -2354,7 +2355,7 @@
 /extensions/open-in-sublime-text                                    @anfalas @ridemountainpig
 /extensions/open-in-textmate                                        @fannar
 /extensions/open-in-trae                                            @haroldao
-/extensions/open-in-visual-studio-code                              @shubzkothekar @thomaspaulmann @fishfisher
+/extensions/open-in-visual-studio-code                              @shubzkothekar @thomaspaulmann @fishfisher @Just-Me-22
 /extensions/open-laravel-herd-site                                  @medienbaecker
 /extensions/open-latest-url-from-clipboard                          @pernielsentikaer @nweii @0xdhrv
 /extensions/open-link-in-specific-browser                           @koinzhang @ViGeng @ridemountainpig
@@ -2675,6 +2676,7 @@
 /extensions/pubme                                                   @justspacedog
 /extensions/pulli                                                   @kumamaki
 /extensions/pulse                                                   @fatwang2 @1weiho @ridemountainpig
+/extensions/pulsebar                                                @gaecoli
 /extensions/pulsemcp                                                @ichoosetoaccept
 /extensions/pumble                                                  @ViGeng
 /extensions/punch-clock                                             @FL0R1AN84
@@ -3353,7 +3355,7 @@
 /extensions/svg-studio                                              @JaffryGao
 /extensions/svga-player                                             @liaoyuanng
 /extensions/svgl                                                    @1weiho @ridemountainpig @0xdhrv
-/extensions/svgo                                                    @kaichii @kgrhartlage @dangkhoipro
+/extensions/svgo                                                    @kaichii @kgrhartlage @dangkhoipro @Just-Me-22
 /extensions/svgr                                                    @rickMcGavin
 /extensions/swap-commas-dots                                        @brunopicinin
 /extensions/swift-command                                           @aaronlinv @aaronlinv

@@ -8,9 +8,7 @@ export function getServerUrlPreference(): string | undefined {
 }
 
 type PreferenceKeyOfCommandsWithTransientOptions =
-  | keyof Preferences.Search
-  | keyof Preferences.GeneratePassword
-  | keyof Preferences.GeneratePasswordQuick;
+  keyof Preferences.Search | keyof Preferences.GeneratePassword | keyof Preferences.GeneratePasswordQuick;
 
 type TransientOptionsValue =
   | Preferences.Search["transientCopySearch"]
@@ -26,7 +24,7 @@ const COMMAND_NAME_TO_PREFERENCE_KEY_MAP: Record<CommandName, PreferenceKeyOfCom
 type Preferences = Preferences.Search & Preferences.GeneratePassword & Preferences.GeneratePasswordQuick;
 
 export function getTransientCopyPreference(type: "password" | "other"): boolean {
-  const preferenceKey = COMMAND_NAME_TO_PREFERENCE_KEY_MAP[environment.commandName as CommandName];
+  const preferenceKey = COMMAND_NAME_TO_PREFERENCE_KEY_MAP[environment.entryPointName as CommandName];
   const transientPreference = getPreferenceValues<Preferences>()[preferenceKey] as TransientOptionsValue;
   if (transientPreference === "never") return false;
   if (transientPreference === "always") return true;

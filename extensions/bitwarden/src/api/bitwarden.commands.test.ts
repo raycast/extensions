@@ -24,13 +24,28 @@ describe("CLI processes started by write commands", () => {
 
   const startedCommands = () => execaMock.mock.calls.map(([, args]) => args as string[]);
 
+  it("only supplies API credentials for login and a master password for unlock", async () => {
+    await bitwarden.login();
+    execaMock.mockResolvedValueOnce({ stdout: "session", stderr: "" });
+    await bitwarden.unlock("fixture-password");
+    await bitwarden.status();
+    const [login, unlock, status] = execaMock.mock.calls;
+    expect(login[2].env).toMatchObject({ BW_CLIENTID: "client-id", BW_CLIENTSECRET: "client-secret" });
+    expect(unlock[2].env).not.toHaveProperty("BW_CLIENTSECRET");
+    expect(unlock[2].env.BW_PASSWORD).toBe("fixture-password");
+    expect(unlock[1]).not.toContain("fixture-password");
+    expect(status[2].env).not.toHaveProperty("BW_PASSWORD");
+    expect(status[2].env).not.toHaveProperty("BW_CLIENTSECRET");
+    expect(status[2].env.BW_SESSION).toBe("session");
+  });
+
   it("creates a login with a single process", async () => {
     await bitwarden.createLoginItem({ name: "Señal €", password: "p", folderId: null, uri: "https://a.com" });
 
     const [args, ...others] = startedCommands();
     expect(others).toEqual([]);
-    expect(args!.slice(0, 2)).toEqual(["create", "item"]);
-    expect(decode(args![2]!)).toEqual({
+    expect(args).toEqual(["create", "item"]);
+    expect(decode(execaMock.mock.calls[0][2].input)).toEqual({
       type: 1,
       name: "Señal €",
       folderId: null,
@@ -48,13 +63,13 @@ describe("CLI processes started by write commands", () => {
 
     const [args, ...others] = startedCommands();
     expect(others).toEqual([]);
-    expect(args!.slice(0, 2)).toEqual(["create", "folder"]);
-    expect(decode(args![2]!)).toEqual({ name: "Work" });
+    expect(args).toEqual(["create", "folder"]);
+    expect(decode(execaMock.mock.calls[0][2].input)).toEqual({ name: "Work" });
   });
 
   it("edits an item without an encode process", async () => {
     execaMock.mockResolvedValue({ stdout: JSON.stringify({ id: "1", name: "old", key: "kept" }), stderr: "" });
-    await bitwarden.editItem("1", (current) => ({ ...current, name: "new" } as Item));
+    await bitwarden.editItem("1", (current) => ({ ...current, name: "new" }) as Item);
 
     expect(startedCommands()).toEqual([
       ["get", "item", "1"],
@@ -71,10 +86,10 @@ describe("CLI processes started by write commands", () => {
     const [template, create, edit, ...others] = startedCommands();
     expect(others).toEqual([]);
     expect(template).toEqual(["get", "template", "send.text"]);
-    expect(create!.slice(0, 2)).toEqual(["send", "create"]);
-    expect(decode(create![2]!)).toMatchObject(values);
-    expect(edit!.slice(0, 2)).toEqual(["send", "edit"]);
-    expect(decode(edit![2]!)).toEqual(values);
+    expect(create).toEqual(["send", "create"]);
+    expect(decode(execaMock.mock.calls[1][2].input)).toMatchObject(values);
+    expect(edit).toEqual(["send", "edit"]);
+    expect(decode(execaMock.mock.calls[2][2].input)).toEqual(values);
   });
 
   it.each([

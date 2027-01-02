@@ -625,6 +625,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://signals.edge.report/mcp",
   },
   {
+    name: "paylane",
+    title: "Paylane",
+    description:
+      "Create USDC escrow deals on Base, validate deliverables, fund and settle deals, release held funds, and refund expired held deals. Uses real funds on Base mainnet; the provider states the contracts are unaudited. Instant settlements are final. Documented settlement fees are 1.5% for instant and 1.5–2% for held deals, with minimum fees. Expired held deals can be refunded without a protocol fee. The worker requires buyer signatures for funding and held release; the vault release key is provider-controlled. Hosted Streamable HTTP server with no API key; Raycast connects directly over HTTP, with an mcp-remote fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/colefx28-bot/paylane/main/assets/paylane-logo.svg",
+    homepage: "https://pay-lane.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://a2a-escrow-worker.colefarrar70.workers.dev/mcp"],
+    },
+    remoteUrl: "https://a2a-escrow-worker.colefarrar70.workers.dev/mcp",
+  },
+  {
     name: "pathmint",
     title: "Pathmint",
     description:
@@ -4568,6 +4581,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://app.structure.ml/mcp"],
     },
     remoteUrl: "https://app.structure.ml/mcp",
+  },
+  {
+    name: "studio-router",
+    title: "Studio Router",
+    description:
+      "Create and edit videos, images and audio with models such as Seedance, Wan, GPT Image and Nano Banana, from multiple providers through one account. Compare models, get the price before generating, and find earlier results in your projects. No subscription and no markup on generations. Official server run by Studio Router. Hosted Streamable HTTP server at https://api.studiorouter.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Studio Router account and an API key from https://studiorouter.com/dashboard#keys are required; generations use prepaid credit, and you can create a key with its own spending limit.",
+    icon: "https://github.com/studiorouter.png",
+    homepage: "https://studiorouter.com",
+    apiKeyUrl: "https://studiorouter.com/dashboard#keys",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.studiorouter.com/mcp",
+        "--header",
+        "Authorization:${STUDIO_ROUTER_AUTH_HEADER}",
+      ],
+      env: {
+        STUDIO_ROUTER_AUTH_HEADER: "Bearer YOUR_STUDIO_ROUTER_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.studiorouter.com/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_STUDIO_ROUTER_API_KEY",
+    },
   },
   {
     name: "databuddy",

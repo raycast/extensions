@@ -3,7 +3,8 @@
   "display": "Node 16",
   "include": ["src/**/*.ts", "src/**/*.tsx", "raycast-env.d.ts"],
   "compilerOptions": {
-    "lib": ["es2020"],
+    "lib": ["es2022"],
+    "types": ["node", "jest"],
     "module": "commonjs",
     "target": "es2020",
     "strict": true,
@@ -13,9 +14,8 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "jsx": "react-jsx",
-    "baseUrl": ".",
     "paths": {
-      "~/*": ["src/*"]
+      "~/*": ["./src/*"]
     }
   }
 }
