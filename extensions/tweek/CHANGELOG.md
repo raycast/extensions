@@ -6,7 +6,7 @@
 - **In-Place Cache Updates**: Avoid full refetches when creating, completing, rescheduling, updating, or deleting non-recurring tasks across Dashboard, Month View, Widgets, Quick Add, and AI Tools.
 - **Optimized Background Widgets**: Skip unused color and dated-task requests in Root Search widgets, fetch only the configured Someday list when filtered, and tune background refresh intervals to conserve Tweek monthly API read quota.
 
-## [Task Actions] - 2026-12-18
+## [Task Actions] - {PR_MERGE_DATE}
 
 - Open the full Markdown view with `⌘ + Shift + P` to avoid a conflict with Raycast’s search bar dropdown.
 - Clarified which occurrences are deleted when removing a recurring task.

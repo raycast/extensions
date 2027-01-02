@@ -4,13 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyTaskFilters } from "../components/FilterBar";
 import {
   getCachedCalendars,
+  getCachedColors,
   getCachedDatedTasks,
   getCachedListTasks,
   getCachedTasks,
+  invalidateSessionCache,
   invalidateTaskCache,
   patchTaskInCache,
   removeTaskFromCache,
   setCachedCalendars,
+  setCachedColors,
   setCachedDatedTasks,
   setCachedListTasks,
   setCachedTasks,
@@ -499,6 +502,155 @@ describe("useTaskCache", () => {
     expect(somedaySnap.tasks.map((t) => t.id)).toEqual(["sd_a"]);
     expect(calledUrls.length - countBeforeSomeday).toBe(1);
     expect(calledUrls[calledUrls.length - 1]).toContain("listId=list_a");
+  });
+
+  it("clears session metadata cache and refreshes /calendars when a configured list or calendar is missing from cache", async () => {
+    vi.restoreAllMocks();
+    invalidateTaskCache();
+    invalidateSessionCache();
+
+    setCachedCalendars([
+      {
+        id: "cal_old",
+        name: "Personal",
+        isDefault: true,
+        lists: [{ id: "list_old", name: "Existing" }],
+      },
+    ]);
+    setCachedColors([
+      {
+        id: "c_1",
+        color: "#000000",
+        backgroundColor: "#FFFFFF",
+        name: "Mono",
+      },
+    ]);
+
+    expect(getCachedCalendars()).toHaveLength(1);
+    expect(getCachedColors()).toHaveLength(1);
+    invalidateSessionCache();
+    expect(getCachedCalendars()).toBeNull();
+    expect(getCachedColors()).toBeNull();
+
+    // Seed stale cached metadata missing the newly added Someday list and calendar
+    setCachedCalendars([
+      {
+        id: "cal_old",
+        name: "Personal",
+        isDefault: true,
+        lists: [{ id: "list_old", name: "Existing" }],
+      },
+    ]);
+
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (url: string) => {
+        calledUrls.push(url);
+        if (url.includes("/calendars")) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: "cal_old",
+                name: "Personal",
+                isDefault: true,
+                lists: [
+                  { id: "list_old", name: "Existing" },
+                  { id: "list_new", name: "Books" },
+                ],
+              },
+              {
+                id: "cal_new",
+                name: "Work",
+                isDefault: false,
+                lists: [],
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (url.includes("listId=list_new")) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: "book_1",
+                  calendarId: "cal_old",
+                  text: "Read Dune",
+                  done: false,
+                  date: null,
+                  listId: "list_new",
+                },
+              ],
+              nextDocId: null,
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            data: [],
+            nextDocId: null,
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    // Existing list hit makes 0 /calendars calls
+    await fetchWidgetSnapshot(
+      "",
+      "",
+      "2026-09-12",
+      "2026-10-17",
+      false,
+      true,
+      "Existing",
+      false,
+    );
+    expect(calledUrls.filter((u) => u.includes("/calendars"))).toHaveLength(0);
+
+    // Missing newly added list triggers one /calendars refresh and loads its tasks
+    const refreshedListSnap = await fetchWidgetSnapshot(
+      "",
+      "",
+      "2026-09-12",
+      "2026-10-17",
+      false,
+      true,
+      "Books",
+      false,
+    );
+    expect(calledUrls.filter((u) => u.includes("/calendars"))).toHaveLength(1);
+    expect(refreshedListSnap.tasks.map((t) => t.id)).toEqual(["book_1"]);
+
+    // Reset cache to stale again, then test missing widgetCalendarOverride recovery
+    setCachedCalendars([
+      {
+        id: "cal_old",
+        name: "Personal",
+        isDefault: true,
+        lists: [],
+      },
+    ]);
+    const calCallsBefore = calledUrls.filter((u) =>
+      u.includes("/calendars"),
+    ).length;
+    const recoveredCalSnap = await fetchWidgetSnapshot(
+      "Work",
+      "",
+      "2026-09-12",
+      "2026-10-17",
+      true,
+      false,
+      "",
+      false,
+    );
+    expect(
+      calledUrls.filter((u) => u.includes("/calendars")).length -
+        calCallsBefore,
+    ).toBe(1);
+    expect(recoveredCalSnap.activeCalendar.id).toBe("cal_new");
   });
 });
 

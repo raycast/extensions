@@ -138,6 +138,28 @@ export function setCachedColors(colors: TweekCustomColor[]): void {
   writeRawCache("colors_session", colors);
 }
 
+/**
+ * Clears cached calendar and custom-color metadata from both memory and the
+ * persistent Raycast cache so newly added calendars/lists are picked up on refresh.
+ */
+export function invalidateSessionCache(): void {
+  const sessionKeys = ["calendars_session", "colors_session"];
+  const removedKeys = new Set<string>();
+
+  for (const key of sessionKeys) {
+    memoryStore.delete(key);
+    removedKeys.add(key);
+  }
+
+  const rc = getCacheInstance();
+  if (rc) {
+    for (const key of sessionKeys) {
+      rc.remove(key);
+    }
+    untrackKeys(removedKeys);
+  }
+}
+
 export function getTaskCacheKey(calendarId: string, scope = "default"): string {
   return `tasks_${calendarId}_${scope}`;
 }
@@ -459,6 +481,7 @@ export function useTaskCache() {
     setCachedCalendars,
     getCachedColors,
     setCachedColors,
+    invalidateSessionCache,
     getCachedTasks,
     setCachedTasks,
     getCachedDatedTasks,

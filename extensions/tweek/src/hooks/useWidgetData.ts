@@ -7,6 +7,7 @@ import { list_calendars, list_colors, list_tasks } from "../utils/tweek-client";
 import {
   classifyWidgetError,
   resolveWidgetCalendar,
+  WidgetConfigError,
   WidgetErrorState,
 } from "../utils/widget-data";
 import {
@@ -15,6 +16,7 @@ import {
   getCachedColors,
   getCachedDatedTasks,
   getCachedListTasks,
+  invalidateSessionCache,
   invalidateTaskCache,
   setCachedCalendars,
   setCachedColors,
@@ -53,14 +55,24 @@ export async function fetchWidgetSnapshot(
 ): Promise<WidgetDataSnapshot> {
   // 1. Reuse 6-hour session cache for calendars and custom colors
   const cachedCalendars = getCachedCalendars(false);
-  const calendarsPromise =
-    cachedCalendars && cachedCalendars.length > 0
-      ? Promise.resolve(cachedCalendars)
-      : dedupeInFlight("list_calendars", async () => {
-          const fetched = await list_calendars();
-          setCachedCalendars(fetched);
-          return fetched;
-        });
+  let calendarsFromCache = Boolean(
+    cachedCalendars && cachedCalendars.length > 0,
+  );
+  const reloadCalendars = async () => {
+    calendarsFromCache = false;
+    return dedupeInFlight("list_calendars_refresh", async () => {
+      const fetched = await list_calendars();
+      setCachedCalendars(fetched);
+      return fetched;
+    });
+  };
+  const calendarsPromise = calendarsFromCache
+    ? Promise.resolve(cachedCalendars!)
+    : dedupeInFlight("list_calendars", async () => {
+        const fetched = await list_calendars();
+        setCachedCalendars(fetched);
+        return fetched;
+      });
 
   const cachedColors = getCachedColors(false);
   const colorsPromise = !includeColors
@@ -73,16 +85,35 @@ export async function fetchWidgetSnapshot(
           return fetched;
         });
 
-  const [fetchedCalendars, fetchedColors] = await Promise.all([
+  const [initialCalendars, fetchedColors] = await Promise.all([
     calendarsPromise,
     colorsPromise,
   ]);
+  let fetchedCalendars = initialCalendars;
 
-  const activeCalendar = resolveWidgetCalendar(
-    fetchedCalendars,
-    widgetCalendarOverride,
-    defaultCalendarPref,
-  );
+  let activeCalendar: TweekCalendar;
+  try {
+    activeCalendar = resolveWidgetCalendar(
+      fetchedCalendars,
+      widgetCalendarOverride,
+      defaultCalendarPref,
+    );
+  } catch (err) {
+    if (
+      err instanceof WidgetConfigError &&
+      err.kind === "calendar_override" &&
+      calendarsFromCache
+    ) {
+      fetchedCalendars = await reloadCalendars();
+      activeCalendar = resolveWidgetCalendar(
+        fetchedCalendars,
+        widgetCalendarOverride,
+        defaultCalendarPref,
+      );
+    } else {
+      throw err;
+    }
+  }
 
   // 2. Fetch dated tasks only if requested AND not covered by fresh cache
   let datedPromise: Promise<TweekTask[]>;
@@ -121,11 +152,26 @@ export async function fetchWidgetSnapshot(
 
   const trimmedListQuery = somedayListQuery.trim().toLowerCase();
   if (includeSomedayLists && trimmedListQuery) {
-    const matched = targetLists.find(
-      (l) =>
-        l.id.toLowerCase() === trimmedListQuery ||
-        l.name.toLowerCase() === trimmedListQuery,
-    );
+    const findMatchingList = (lists: TweekCalendar["lists"]) =>
+      lists.find(
+        (l) =>
+          l.id.toLowerCase() === trimmedListQuery ||
+          l.name.toLowerCase() === trimmedListQuery,
+      );
+
+    let matched = findMatchingList(targetLists);
+    if (!matched && calendarsFromCache) {
+      fetchedCalendars = await reloadCalendars();
+      activeCalendar = resolveWidgetCalendar(
+        fetchedCalendars,
+        widgetCalendarOverride,
+        defaultCalendarPref,
+      );
+      targetLists = activeCalendar.lists.filter(
+        (l) => !l.hidden && !l.webHidden,
+      );
+      matched = findMatchingList(targetLists);
+    }
     targetLists = matched ? [matched] : [];
   }
 
@@ -214,6 +260,7 @@ export function useWidgetData(options: UseWidgetDataOptions = {}) {
   );
 
   const refresh = useCallback(() => {
+    invalidateSessionCache();
     invalidateTaskCache(data?.activeCalendar.id);
     revalidate();
   }, [data?.activeCalendar.id, revalidate]);
