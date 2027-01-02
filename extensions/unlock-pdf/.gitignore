@@ -1,0 +1,27 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# Dependencies
+/node_modules
+
+# Raycast build files
+raycast-env.d.ts
+.raycast-swift-build
+.swiftpm
+compiled_raycast_swift
+compiled_raycast_rust
+.raycast/
+
+# Local credentials and configuration
+.env
+.env.*
+.npmrc
+.aws/
+.codex/
+.agents/
+*.pem
+*.key
+
+# Local documents, logs, and system files
+*.pdf
+*.log
+.DS_Store
