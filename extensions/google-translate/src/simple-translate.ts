@@ -1,10 +1,4 @@
 import { translate } from "../vendor/@iamtraction-translate/src";
-import * as googleTTS from "google-tts-api";
-import * as os from "os";
-import * as path from "path";
-import * as https from "https";
-import * as child_process from "child_process";
-import { existsSync, writeFileSync, unlinkSync } from "fs";
 import { LanguageCode } from "./languages";
 import { LanguageCodeSet } from "./types";
 
@@ -179,56 +173,4 @@ export async function doubleWayTranslate(text: string, options: LanguageCodeSet)
       }),
     ]);
   }
-}
-
-export async function playTTS(text: string, langTo: string, proxy?: string) {
-  const audioUrl = googleTTS.getAudioUrl(text, {
-    lang: langTo,
-    slow: false,
-    host: "https://translate.google.com",
-  });
-
-  // https-proxy-agent (via agent-base) is imported lazily and only when a proxy is
-  // set, so the common path never pulls it in.
-  const requestOptions: https.RequestOptions = {};
-
-  if (proxy) {
-    try {
-      const { HttpsProxyAgent } = await import("https-proxy-agent");
-      requestOptions.agent = new HttpsProxyAgent(proxy);
-    } catch (e) {
-      console.error(`Error creating proxy agent for ${proxy}:`, e);
-    }
-  }
-
-  https.get(audioUrl, requestOptions, (response) => {
-    const chunks: Uint8Array[] = [];
-
-    response.on("data", (chunk) => {
-      chunks.push(chunk);
-    });
-
-    response
-      .on("end", () => {
-        const audioData = Buffer.concat(chunks);
-
-        const tempFilePath = path.join(os.tmpdir(), "translation.mp3");
-        writeFileSync(tempFilePath, audioData);
-
-        // Play the audio file using afplay
-        const afplayProcess = child_process.spawn("afplay", [tempFilePath]);
-
-        afplayProcess.on("exit", (code) => {
-          if (code !== 0) {
-            console.error(`Error playing audio: afplay exited with code ${code}`);
-          }
-          if (existsSync(tempFilePath)) {
-            unlinkSync(tempFilePath);
-          }
-        });
-      })
-      .on("error", (error) => {
-        console.error("Error downloading audio:", error);
-      });
-  });
 }

@@ -1,5 +1,9 @@
 # Google Translate Changelog
 
+## [Fix Text-To-Speech on Windows] - {PR_MERGE_DATE}
+
+- Fixed Text-To-Speech on Windows
+
 ## [Update Icon] - 2026-12-28
 
 - Update Google Translate icon

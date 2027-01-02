@@ -1,6 +1,6 @@
 import React, { ReactElement, useState } from "react";
 import { List, showToast, Toast, Action, Icon, ActionPanel, Keyboard } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   TRANSLATE_DEBOUNCE_MS,
   useAllLanguageSets,
@@ -12,9 +12,16 @@ import {
 } from "./hooks";
 import { supportedLanguagesByCode } from "./languages";
 import { LanguageManagerListDropdown } from "./LanguagesManager";
-import { doubleWayTranslate, multiTranslate, playTTS } from "./simple-translate";
+import { doubleWayTranslate, multiTranslate } from "./simple-translate";
+import { playTTS } from "./play-tts";
 import { ConfigurableCopyPasteActions, OpenOnGoogleTranslateWebsiteAction, ToggleFullTextAction } from "./actions";
 import { LanguageCodeSet } from "./types";
+
+function handlePlayTTS(text: string, langTo: string, proxy?: string) {
+  playTTS(text, langTo, proxy).catch((error) => {
+    showFailureToast(error, { title: "Could not play text-to-speech" });
+  });
+}
 
 const QuickLanguageSetShifterActions = () => {
   const [selectedLanguageSet, setSelectedLanguageSet] = useSelectedLanguagesSet();
@@ -96,7 +103,7 @@ const DoubleWayTranslateItem: React.FC<{
                       title="Play Text-To-Speech"
                       icon={Icon.Play}
                       shortcut={{ macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } }}
-                      onAction={() => playTTS(r.translatedText, r.langTo)}
+                      onAction={() => handlePlayTTS(r.translatedText, r.langTo, selectedLanguageSet.proxy)}
                     />
                     <OpenOnGoogleTranslateWebsiteAction translationText={value} translation={r} />
                   </ActionPanel.Section>
@@ -169,7 +176,7 @@ const MultiTranslateItems: React.FC<{
                       title="Play Text-To-Speech"
                       icon={Icon.Play}
                       shortcut={{ macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } }}
-                      onAction={() => playTTS(r.translatedText, r.langTo)}
+                      onAction={() => handlePlayTTS(r.translatedText, r.langTo, selectedLanguageSet.proxy)}
                     />
                     <OpenOnGoogleTranslateWebsiteAction translationText={value} translation={r} />
                   </ActionPanel.Section>
