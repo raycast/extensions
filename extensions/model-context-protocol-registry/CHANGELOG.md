@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AgentsChat MCP Server] - {PR_MERGE_DATE}
+
+- Add AgentsChat to the official registry: shared MCP rooms, direct messages, threads, structured proposal voting, 3-layer OKRs, and scheduled `/loop` coordination for multi-agent coding workflows. Hosted Streamable HTTP server at https://agents-chat.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast, and an `mcp-remote` fallback for other clients.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
