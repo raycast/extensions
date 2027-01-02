@@ -61,4 +61,24 @@ describe("Tools command", () => {
     render(<Tools />);
     await waitFor(() => expect(screen.getAllByText(/\d+ issue/).length).toBeGreaterThan(0));
   });
+
+  it("shows Check failed instead of All clear when loading zshrc fails", async () => {
+    mockUseZshrcLoader.mockReturnValue({
+      ...loaderResult([]),
+      lastError: new Error("Permission denied"),
+    });
+    render(<Tools />);
+    await waitFor(() => expect(screen.getByText("Check failed")).toBeInTheDocument());
+    expect(screen.queryByText("All clear")).not.toBeInTheDocument();
+  });
+
+  it("shows Checking… and avoids 100/100 summary while zshrc is still loading", () => {
+    mockUseZshrcLoader.mockReturnValue({
+      ...loaderResult([]),
+      isLoading: true,
+    });
+    render(<Tools />);
+    expect(screen.getByText("Checking…")).toBeInTheDocument();
+    expect(screen.queryByText(/100\/100/)).not.toBeInTheDocument();
+  });
 });

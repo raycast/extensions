@@ -15,6 +15,15 @@ interface EditExportProps {
   onSave?: () => void;
 }
 
+// Quote- and substitution-aware single-assignment export value fragments
+// (disjoint first-character alternatives guarantee linear-time matching):
+const CMD_SUB_ATOM = `(?:\\\\[^#\\n]|\\$'(?:[^'\\\\#\\n]|\\\\.)*'|'[^'#\\n]*'|"(?:[^"\\\\#\\n]|\\\\.)*"|\\$(?!')|[^"'()#\\\\$\\n])`;
+const CMD_SUB_EXPR = `\\$\\((?:${CMD_SUB_ATOM}|\\(${CMD_SUB_ATOM}*\\))*\\)`;
+const PARAM_ATOM = `(?:\\\\[^#\\n]|\\$'(?:[^'\\\\#\\n]|\\\\.)*'|'[^'#\\n]*'|"(?:[^"\\\\#\\n]|\\\\.)*"|\\$(?!['{])|[^{}"'#\\\\$\\n])`;
+const PARAM_EXPR = `\\$\\{(?:${PARAM_ATOM}|\\$\\{(?:${PARAM_ATOM}|\\$\\{${PARAM_ATOM}*\\})*\\})*\\}`;
+const DOUBLE_QUOTED_EXPR = `"(?:[^"\\\\#$]|\\\\.|${CMD_SUB_EXPR}|\\$(?!\\())*"`;
+const EXPORT_VALUE_EXPR = `(?:${DOUBLE_QUOTED_EXPR}|\\$'(?:[^'\\\\#]|\\\\.)*'|${CMD_SUB_EXPR}|${PARAM_EXPR}|'[^'#]*'|\`(?:\\\\[^#\\n]|[^\`#\\\\\\n])*\`|\\\\[^#\\n]|\\$(?![('({])|[^"'#;&|<>()\\\\$\\s\`])*`;
+
 /**
  * Configuration for editing exports
  */
@@ -26,24 +35,24 @@ export const exportConfig: EditItemConfig = {
   keyPattern: /^[A-Z_][A-Z0-9_]*$/,
   keyValidationError: "Variable name must be uppercase and contain only letters, numbers, and underscores",
   generateLine: (variable, value) => `export ${variable}=${value}`,
-  // Match export lines with quoted or unquoted values and optional inline
-  // comments. The name is regex-escaped, and whitespace is horizontal-only:
-  // `\s` would cross the newline and swallow the next line when the value is
-  // empty.
-  // Groups: (1) leading whitespace, (2) value, (3) inline comment.
+  // Match single-assignment export lines with quoted or unquoted values.
+  // The name is regex-escaped, and whitespace is horizontal-only: `\s` would
+  // cross the newline and swallow the next line when the value is empty.
+  // Refuses unquoted whitespace (`export FOO=1 BAR=2`), unquoted `#`, unquoted
+  // redirections (`<`, `>`), and unquoted command separators (`;`, `&`, `|`,
+  // covering `export PROMPT_MARK="\#"; source ~/.local.zsh`, `;;`, `; fi`,
+  // `; esac`) so editing or deleting one export can never delete chained
+  // commands, redirections, or sibling assignments.
   generatePattern: (variable) =>
     new RegExp(
-      `^([ \\t]*)(?:export|typeset[ \\t]+-x)[ \\t]+${escapeRegExp(variable)}[ \\t]*=[ \\t]*([^\\n#]*?)([ \\t]*#.*)?$`,
+      `^([ \\t]*)(?:export|typeset[ \\t]+-x)[ \\t]+${escapeRegExp(variable)}[ \\t]*=(${EXPORT_VALUE_EXPR})[ \\t]*$`,
       "gm",
     ),
   generateReplacement: (variable, value) => `export ${variable}=${value}`,
-  // The same parser that rendered the item in the UI decides which lines are
-  // its definitions, so the write path can never target a line the user
-  // never saw (e.g. an empty export the display parser skips). Values
-  // containing `#` are excluded: the write pattern splits the line at `#`,
-  // so rewriting such a line would corrupt it — refusing is safer.
-  matchesDisplayLine: (line, variable) =>
-    parseExports(line).some((exp) => exp.variable === variable && !exp.value.includes("#")),
+  // Match every definition the display parser renders so `replaceFirstScoped`
+  // sees all visible duplicates (including `;;` or `#` lines) and fails closed
+  // as ambiguous/unsupported rather than silently rewriting a sibling definition.
+  matchesDisplayLine: (line, variable) => parseExports(line).some((exp) => exp.variable === variable),
   itemType: "export",
   itemTypeCapitalized: "Export",
 };

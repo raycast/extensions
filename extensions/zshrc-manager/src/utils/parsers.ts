@@ -9,15 +9,22 @@
  * that need them.
  */
 
-import { extractEntries } from "../lib/pattern-registry";
+import { extractEntries, type ConditionalState } from "../lib/pattern-registry";
 
 /**
  * Parses aliases from zshrc content
  * @param content The raw content to parse
  * @returns Array of alias objects with name and command
  */
-export function parseAliases(content: string): ReadonlyArray<{ name: string; command: string }> {
-  return extractEntries(content).aliases.map(({ name, command }) => ({ name, command }));
+export function parseAliases(
+  content: string,
+  conditionalState?: ConditionalState,
+): ReadonlyArray<{ name: string; command: string; conditionalBranch?: string | undefined }> {
+  return extractEntries(content, conditionalState).aliases.map(({ name, command, conditionalBranch }) => ({
+    name,
+    command,
+    ...(conditionalBranch ? { conditionalBranch } : {}),
+  }));
 }
 
 /**
@@ -25,8 +32,15 @@ export function parseAliases(content: string): ReadonlyArray<{ name: string; com
  * @param content The raw content to parse
  * @returns Array of export objects with variable and value
  */
-export function parseExports(content: string): ReadonlyArray<{ variable: string; value: string }> {
-  return extractEntries(content).exports.map(({ variable, value }) => ({ variable, value }));
+export function parseExports(
+  content: string,
+  conditionalState?: ConditionalState,
+): ReadonlyArray<{ variable: string; value: string; conditionalBranch?: string | undefined }> {
+  return extractEntries(content, conditionalState).exports.map(({ variable, value, conditionalBranch }) => ({
+    variable,
+    value,
+    ...(conditionalBranch ? { conditionalBranch } : {}),
+  }));
 }
 
 /**

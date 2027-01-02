@@ -18,6 +18,12 @@ import { FILE_CONSTANTS, PARSING_CONSTANTS } from "../constants";
 interface Positioned {
   /** 1-based line number within the parsed content */
   line: number;
+  /**
+   * Conditional branch path when the entry sits inside a shell `if`/`elif`/`else`
+   * or `case` block (e.g. `"if-1:0"` vs `"if-1:1"`). Entries that share a
+   * conditional ID with different branch indices are mutually exclusive.
+   */
+  conditionalBranch?: string | undefined;
 }
 
 export interface AliasMatch extends Positioned {
@@ -430,6 +436,464 @@ export interface DetailedExtraction {
   matchedLines: Set<number>;
 }
 
+interface ConditionalFrame {
+  kind: "if" | "case";
+  id: number;
+  branch: number;
+  /** For `if` frames: true while scanning the condition command list before `then`. */
+  inCondition?: boolean;
+  /** For `case` frames: true once `;|` or `;&` fallthrough makes later arms non-exclusive. */
+  nonExclusive?: boolean;
+}
+
+interface HeredocState {
+  delimiter: string;
+  stripTabs: boolean;
+}
+
+/** Mutable conditional-tracking state that can be threaded across sequential sections. */
+export interface ConditionalState {
+  stack: ConditionalFrame[];
+  nextId: number;
+  /** Active quote carried across physical lines so multiline strings do not alter control flow. */
+  quote: '"' | "'" | "$'" | null;
+  /** Queued here-document delimiters (FIFO for chained `<<A <<B`) so literal body lines do not alter control flow or quotes. */
+  heredocs: HeredocState[];
+  /** Nested paren counts for open `(( ... ))` / `$(( ... ))` arithmetic expressions across lines. */
+  arithStack: number[];
+}
+
+/** Create a fresh conditional-tracking state for multi-section file scans. */
+export function createConditionalState(): ConditionalState {
+  return { stack: [], nextId: 0, quote: null, heredocs: [], arithStack: [] };
+}
+
+/**
+ * Formats the active conditional stack into a branch-path string, or
+ * undefined when outside any active exclusive conditional arm.
+ *
+ * `if`/`elif` frames still in their condition phase (before `then`) and
+ * `case` frames that have seen fallthrough/retest terminators (`;|`, `;&`)
+ * are excluded so non-exclusive statements are not falsely deduplicated.
+ */
+function formatConditionalBranch(stack: readonly ConditionalFrame[]): string | undefined {
+  const active = stack.filter((frame) => !frame.inCondition && !frame.nonExclusive);
+  if (active.length === 0) return undefined;
+  return active.map((frame) => `${frame.kind}-${frame.id}:${frame.branch}`).join("/");
+}
+
+/**
+ * Return the unquoted, non-comment portion of a shell line (eliding quoted
+ * interiors including ANSI-C `$'...'` and neutralizing backslash-escaped
+ * characters) while carrying `state.quote` across physical lines.
+ */
+function extractUnquotedControlFlow(line: string, state: ConditionalState): string {
+  let quote = state.quote;
+  let out = "";
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]!;
+    if (quote === "'") {
+      if (ch === "'") {
+        quote = null;
+        out += ch;
+      }
+      continue;
+    }
+    if (quote === "$'") {
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if (ch === "'") {
+        quote = null;
+        out += ch;
+      }
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if (ch === '"') {
+        quote = null;
+        out += ch;
+      }
+      continue;
+    }
+    if (ch === "\\") {
+      i += 1;
+      out += "x";
+      continue;
+    }
+    if (ch === "$" && line[i + 1] === "'") {
+      quote = "$'";
+      out += "$'";
+      i += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      out += ch;
+      continue;
+    }
+    if (ch === "#" && (i === 0 || /\s/.test(line[i - 1]!))) {
+      break;
+    }
+    out += ch;
+  }
+  state.quote = quote;
+  return out.trim();
+}
+
+/**
+ * Parses one zsh here-document delimiter word starting immediately after `<<`
+ * (e.g. `EOF`, `EOF+`, `'EOF'`, `''`, `-"EOF"`, `B!`, `E\OF`), stopping at
+ * unquoted whitespace or shell metacharacters (`;`, `&`, `|`, `<`, `>`, `(`, `)`).
+ * Empty quoted delimiters (`<<''`, `<<""`) are valid in zsh and match an empty line.
+ */
+function parseHeredocDelimiter(rawLine: string, startIndex: number): { state: HeredocState; endIndex: number } | null {
+  let i = startIndex;
+  let stripTabs = false;
+  if (rawLine[i] === "-") {
+    stripTabs = true;
+    i += 1;
+  }
+  while (i < rawLine.length && (rawLine[i] === " " || rawLine[i] === "\t")) {
+    i += 1;
+  }
+  let delimiter = "";
+  let hasToken = false;
+  while (i < rawLine.length) {
+    const ch = rawLine[i]!;
+    if (/\s|[;&|<>()]/.test(ch)) {
+      break;
+    }
+    if (ch === "'") {
+      const close = rawLine.indexOf("'", i + 1);
+      if (close === -1) return null;
+      delimiter += rawLine.slice(i + 1, close);
+      hasToken = true;
+      i = close + 1;
+      continue;
+    }
+    if (ch === '"') {
+      let j = i + 1;
+      let closed = false;
+      while (j < rawLine.length) {
+        const qch = rawLine[j]!;
+        if (qch === "\\" && j + 1 < rawLine.length) {
+          const next = rawLine[j + 1]!;
+          delimiter += next === '"' || next === "\\" ? next : qch + next;
+          j += 2;
+          continue;
+        }
+        if (qch === '"') {
+          closed = true;
+          j += 1;
+          break;
+        }
+        delimiter += qch;
+        j += 1;
+      }
+      if (!closed) return null;
+      hasToken = true;
+      i = j;
+      continue;
+    }
+    if (ch === "\\" && i + 1 < rawLine.length) {
+      delimiter += rawLine[i + 1]!;
+      hasToken = true;
+      i += 2;
+      continue;
+    }
+    delimiter += ch;
+    hasToken = true;
+    i += 1;
+  }
+  if (!hasToken) return null;
+  return { state: { delimiter, stripTabs }, endIndex: i };
+}
+
+/**
+ * Detect unquoted here-document openers (`<<EOF`, `<<EOF+`, `<<'EOF'`,
+ * `<<"EOF"`, `<<-EOF`, `<<''`, including chained `cat <<A <<B`) on an unquoted
+ * line, ignoring `<<<` here-strings and `<<` bit-shifts inside single-line or
+ * multiline `(( ... ))` / `$(( ... ))` arithmetic expressions (tracking
+ * individual inner parentheses like `(( x = (1 + (2)) << 3 ))`).
+ */
+function detectHeredocOpeners(rawLine: string, state: ConditionalState): HeredocState[] {
+  let quote: '"' | "'" | "$'" | null = null;
+  const { arithStack } = state;
+  const detected: HeredocState[] = [];
+
+  for (let i = 0; i < rawLine.length; i += 1) {
+    const ch = rawLine[i]!;
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      continue;
+    }
+    if (quote === "$'" || quote === '"') {
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if ((quote === "$'" && ch === "'") || (quote === '"' && ch === '"')) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (ch === "$" && rawLine[i + 1] === "'") {
+      quote = "$'";
+      i += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "#" && (i === 0 || /\s/.test(rawLine[i - 1]!))) {
+      break;
+    }
+    if (ch === "$" && rawLine[i + 1] === "(" && rawLine[i + 2] === "(") {
+      arithStack.push(0);
+      i += 2;
+      continue;
+    }
+    if (arithStack.length === 0 && ch === "(" && rawLine[i + 1] === "(") {
+      arithStack.push(0);
+      i += 1;
+      continue;
+    }
+    if (arithStack.length > 0) {
+      if (ch === "(") {
+        arithStack[arithStack.length - 1]! += 1;
+        continue;
+      }
+      if (ch === ")") {
+        const inner = arithStack[arithStack.length - 1]!;
+        if (inner > 0) {
+          arithStack[arithStack.length - 1] = inner - 1;
+          continue;
+        }
+        if (rawLine[i + 1] === ")") {
+          arithStack.pop();
+          i += 1;
+          continue;
+        }
+      }
+      continue;
+    }
+    if (ch === "<" && rawLine[i + 1] === "<") {
+      // Skip `<<<` here-strings completely so the second `<` is never misread as `<<`
+      if (rawLine[i + 2] === "<") {
+        i += 2;
+        continue;
+      }
+      const parsed = parseHeredocDelimiter(rawLine, i + 2);
+      if (parsed) {
+        detected.push(parsed.state);
+        i = parsed.endIndex - 1;
+      } else {
+        i += 1;
+      }
+    }
+  }
+  return detected;
+}
+
+/**
+ * Updates conditional stack BEFORE extracting declarations on a line:
+ * handles `if`, `then`, `elif`, `else`, `fi`, `case ... in`, leading `;;`,
+ * and `esac`. Single-line `if ...; fi`, `case ...; esac`, and zsh brace-style
+ * `if ... {` do not push onto the stack.
+ */
+function updateConditionalBeforeLine(code: string, state: ConditionalState): void {
+  if (code.length === 0) return;
+  const { stack } = state;
+
+  // Leading `;;` sharing the next pattern's line (e.g. `;; linux*)` or `;; esac`)
+  if (code.startsWith(";;")) {
+    const rest = code.slice(2).trim();
+    if (/^esac(?:\s|;|$)/.test(rest)) {
+      for (let i = stack.length - 1; i >= 0; i -= 1) {
+        if (stack[i]!.kind === "case") {
+          stack.splice(i, 1);
+          return;
+        }
+      }
+      return;
+    }
+    if (rest.length > 0) {
+      for (let i = stack.length - 1; i >= 0; i -= 1) {
+        if (stack[i]!.kind === "case") {
+          stack[i]!.branch += 1;
+          return;
+        }
+      }
+      return;
+    }
+  }
+
+  if (/^fi(?:\s|;|$)/.test(code)) {
+    for (let i = stack.length - 1; i >= 0; i -= 1) {
+      if (stack[i]!.kind === "if") {
+        stack.splice(i, 1);
+        return;
+      }
+    }
+    return;
+  }
+
+  if (/^esac(?:\s|;|$)/.test(code)) {
+    for (let i = stack.length - 1; i >= 0; i -= 1) {
+      if (stack[i]!.kind === "case") {
+        stack.splice(i, 1);
+        return;
+      }
+    }
+    return;
+  }
+
+  if (/^then(?:\s|;|$)/.test(code)) {
+    for (let i = stack.length - 1; i >= 0; i -= 1) {
+      if (stack[i]!.kind === "if") {
+        stack[i]!.inCondition = false;
+        return;
+      }
+    }
+    return;
+  }
+
+  if (/^elif(?:\s|;)/.test(code)) {
+    for (let i = stack.length - 1; i >= 0; i -= 1) {
+      if (stack[i]!.kind === "if") {
+        stack[i]!.branch += 1;
+        stack[i]!.inCondition = !/(?:^|;\s*)then(?:\s|;|$)/.test(code);
+        return;
+      }
+    }
+    return;
+  }
+
+  if (/^else(?:\s|;|$)/.test(code)) {
+    for (let i = stack.length - 1; i >= 0; i -= 1) {
+      if (stack[i]!.kind === "if") {
+        stack[i]!.branch += 1;
+        stack[i]!.inCondition = false;
+        return;
+      }
+    }
+    return;
+  }
+
+  // Handle multiline `if` / `elif` conditions that terminate with inline `; then`
+  // on a continuation line (e.g. `if [[ -n "$A" ]] &&\n   [[ -f "$B" ]]; then`).
+  const topIf = stack[stack.length - 1];
+  if (topIf && topIf.kind === "if" && topIf.inCondition && !/^if(?:\s|\[)/.test(code)) {
+    const inlineIfCount = (code.match(/(?:^|[\s;|&(])if(?:\s|\[)/g) ?? []).length;
+    const inlineThenCount = (code.match(/(?:^|;\s*)then(?:\s|;|$)/g) ?? []).length;
+    if (inlineThenCount > inlineIfCount) {
+      topIf.inCondition = false;
+    }
+  }
+
+  if (/^if(?:\s|\[)/.test(code)) {
+    const hasThen = /(?:^|;\s*)then(?:\s|;|$)/.test(code);
+    const isBraceIf = !hasThen && /(?:^|\s)\{(?:\s|$)/.test(code);
+    // Skip single-line `if ...; fi` and zsh short brace-style `if ... { ...`
+    // (both multi-line and single-line `if [[ -n $X ]] { cmd }` close with `}`).
+    if (!/(?:^|;\s*)fi(?:\s|;|$)/.test(code) && !isBraceIf) {
+      state.nextId += 1;
+      stack.push({
+        kind: "if",
+        id: state.nextId,
+        branch: 0,
+        inCondition: !hasThen,
+      });
+    }
+    return;
+  }
+
+  if (/^case\s+.+\bin(?:\s|;|$)/.test(code)) {
+    if (!/(?:^|;\s*)esac(?:\s|;|$)/.test(code)) {
+      state.nextId += 1;
+      stack.push({ kind: "case", id: state.nextId, branch: 0 });
+    }
+  }
+}
+
+/**
+ * Updates conditional stack AFTER extracting declarations on a line:
+ * - pops an enclosing `case` or `if` frame only for an unmatched inline `; esac`
+ *   or `; fi` (so a self-contained mid-line `if ...; then ...; fi ;;` neither
+ *   closes an outer `if` nor suppresses the trailing `;;`)
+ * - marks the active `case` frame non-exclusive on `;|` or `;&` fallthrough
+ * - advances the active `case` arm on trailing `;;`
+ */
+function updateConditionalAfterLine(code: string, state: ConditionalState): void {
+  if (code.length === 0) return;
+
+  // Count unmatched inline `esac` closers (ignoring lines starting with `esac`,
+  // which were already popped in `updateConditionalBeforeLine`, and lines whose
+  // `case ... in` opener balanced its own `esac`).
+  if (!/^esac(?:\s|;|$)/.test(code) && !/^;;\s*esac(?:\s|;|$)/.test(code)) {
+    const caseOpeners = (code.match(/(?:^|[\s;|&])case\s+[^;]*\bin(?:\s|;|$)/g) ?? []).length;
+    const caseClosers = (code.match(/;\s*esac(?:\s|;|$)/g) ?? []).length;
+    const unmatchedCaseClosers = Math.max(0, caseClosers - caseOpeners);
+    for (let c = 0; c < unmatchedCaseClosers; c += 1) {
+      for (let i = state.stack.length - 1; i >= 0; i -= 1) {
+        if (state.stack[i]!.kind === "case") {
+          state.stack.splice(i, 1);
+          break;
+        }
+      }
+    }
+  }
+
+  // Count unmatched inline `fi` closers (so `linux*) if ...; then ...; fi ;;`
+  // has 1 opener and 1 closer -> 0 unmatched closers).
+  if (!/^fi(?:\s|;|$)/.test(code)) {
+    const ifOpeners = (code.match(/(?:^|[\s;|&)])if(?:\s|\[)/g) ?? []).length;
+    const ifClosers = (code.match(/;\s*fi(?:\s|;|$)/g) ?? []).length;
+    const unmatchedIfClosers = Math.max(0, ifClosers - ifOpeners);
+    for (let c = 0; c < unmatchedIfClosers; c += 1) {
+      for (let i = state.stack.length - 1; i >= 0; i -= 1) {
+        if (state.stack[i]!.kind === "if") {
+          state.stack.splice(i, 1);
+          break;
+        }
+      }
+    }
+  }
+
+  // Zsh fallthrough (`;&`) or pattern-retest (`;|`) terminators mean later
+  // arms in this `case` can execute alongside earlier ones — stop inferring
+  // mutual exclusion for this `case` frame.
+  if (/(?:;\||;&)\s*$/.test(code)) {
+    for (let i = state.stack.length - 1; i >= 0; i -= 1) {
+      if (state.stack[i]!.kind === "case") {
+        state.stack[i]!.nonExclusive = true;
+        return;
+      }
+    }
+    return;
+  }
+
+  if (/;;\s*$/.test(code) && !/^;;\s*\S/.test(code)) {
+    for (let i = state.stack.length - 1; i >= 0; i -= 1) {
+      if (state.stack[i]!.kind === "case") {
+        state.stack[i]!.branch += 1;
+        return;
+      }
+    }
+  }
+}
+
 /**
  * Extract every recognized construct from content, with line positions.
  *
@@ -437,7 +901,7 @@ export interface DetailedExtraction {
  * `export PATH=…` is both an export and a PATH declaration, matching
  * what the Exports and PATH views have always shown.
  */
-export function extractDetailed(content: string): DetailedExtraction {
+export function extractDetailed(content: string, conditionalState?: ConditionalState): DetailedExtraction {
   const matchedLines = new Set<number>();
   const result: RegistryEntries = {
     aliases: [],
@@ -457,112 +921,141 @@ export function extractDetailed(content: string): DetailedExtraction {
   };
 
   const lines = content.split(/\r?\n/);
+  const state = conditionalState ?? createConditionalState();
+
   for (let index = 0; index < lines.length; index += 1) {
     const raw = lines[index];
-    if (!raw || raw.trim().length === 0) continue;
+    if (raw === undefined) continue;
+    // Skip here-document bodies (FIFO for chained `<<A <<B`) before touching quote/conditional state or extracting entries.
+    if (state.heredocs.length > 0) {
+      const active = state.heredocs[0]!;
+      const candidate = active.stripTabs ? raw.replace(/^\t+/, "") : raw;
+      if (candidate === active.delimiter) {
+        state.heredocs.shift();
+      }
+      continue;
+    }
+    if (raw.trim().length === 0) continue;
     // Skip extremely long lines to prevent ReDoS
     if (raw.length > FILE_CONSTANTS.MAX_LINE_LENGTH) continue;
     const line = index + 1;
+    const trimmed = raw.trim();
 
-    // Array declarations — consumed as one declaration attributed to
-    // their opening line (see `matchArrayAt`).
-    const arrayScan = matchArrayAt(lines, index);
-    if (arrayScan) {
-      const elements = tokenizeArrayBody(arrayScan.parts);
-      const type: PathLikeMatch["type"] = arrayScan.append ? "append" : "set";
-      for (let consumed = index; consumed <= arrayScan.closeIndex; consumed += 1) {
-        matchedLines.add(consumed + 1);
-      }
-      for (const element of elements) {
-        if (arrayScan.variable === "plugins") {
-          result.plugins.push({ name: element.trim(), line });
-        } else if (arrayScan.variable === "path") {
-          result.pathEntries.push({ entry: element.trim(), type, line });
-        } else {
-          result.fpathEntries.push({ entry: element.trim(), type, line });
+    // Compute unquoted control-flow text once per line so multiline quote state
+    // advances exactly once before and after declaration extraction.
+    const startedInQuote = state.quote !== null;
+    const controlFlowCode =
+      !startedInQuote && trimmed.startsWith("#") ? "" : extractUnquotedControlFlow(trimmed, state);
+    updateConditionalBeforeLine(controlFlowCode, state);
+    const conditionalBranch = formatConditionalBranch(state.stack);
+    const openedHeredocs = !startedInQuote && state.quote === null ? detectHeredocOpeners(trimmed, state) : [];
+
+    try {
+      // Array declarations — consumed as one declaration attributed to
+      // their opening line (see `matchArrayAt`).
+      const arrayScan = matchArrayAt(lines, index);
+      if (arrayScan) {
+        const elements = tokenizeArrayBody(arrayScan.parts);
+        const type: PathLikeMatch["type"] = arrayScan.append ? "append" : "set";
+        for (let consumed = index; consumed <= arrayScan.closeIndex; consumed += 1) {
+          matchedLines.add(consumed + 1);
         }
+        for (const element of elements) {
+          if (arrayScan.variable === "plugins") {
+            result.plugins.push({ name: element.trim(), line, conditionalBranch });
+          } else if (arrayScan.variable === "path") {
+            result.pathEntries.push({ entry: element.trim(), type, line, conditionalBranch });
+          } else {
+            result.fpathEntries.push({ entry: element.trim(), type, line, conditionalBranch });
+          }
+        }
+        index = arrayScan.closeIndex;
+        continue;
       }
-      index = arrayScan.closeIndex;
-      continue;
-    }
 
-    let m = raw.match(P.ALIAS);
-    if (m?.[1] && m[2]) {
-      result.aliases.push({ name: m[1], command: m[2], line });
-      continue;
-    }
+      let m = raw.match(P.ALIAS);
+      if (m?.[1] && m[2]) {
+        result.aliases.push({ name: m[1], command: m[2], line, conditionalBranch });
+        continue;
+      }
 
-    // Exports and PATH/FPATH declarations are not exclusive: fall through.
-    m = raw.match(P.EXPORT);
-    if (m?.[1] && m[2]) {
-      result.exports.push({ variable: m[1], value: m[2], line });
-    }
+      // Exports and PATH/FPATH declarations are not exclusive: fall through.
+      m = raw.match(P.EXPORT);
+      if (m?.[1] && m[2]) {
+        result.exports.push({ variable: m[1], value: m[2], line, conditionalBranch });
+      }
 
-    const pathMatches = matchPathLike(raw, "PATH");
-    if (pathMatches) {
-      result.pathEntries.push(...withLine(pathMatches, line));
-    }
-    const fpathMatches = matchPathLike(raw, "FPATH");
-    if (fpathMatches) {
-      result.fpathEntries.push(...withLine(fpathMatches, line));
-    }
-    if (m || pathMatches || fpathMatches) {
-      continue;
-    }
+      const pathMatches = matchPathLike(raw, "PATH");
+      if (pathMatches) {
+        result.pathEntries.push(...withLine(pathMatches, line).map((e) => ({ ...e, conditionalBranch })));
+      }
+      const fpathMatches = matchPathLike(raw, "FPATH");
+      if (fpathMatches) {
+        result.fpathEntries.push(...withLine(fpathMatches, line).map((e) => ({ ...e, conditionalBranch })));
+      }
+      if (m || pathMatches || fpathMatches) {
+        continue;
+      }
 
-    m = raw.match(P.EVAL);
-    if (m?.[1]) {
-      result.evals.push({ command: m[1], line });
-      continue;
-    }
+      m = raw.match(P.EVAL);
+      if (m?.[1]) {
+        result.evals.push({ command: m[1], line, conditionalBranch });
+        continue;
+      }
 
-    m = raw.match(P.SETOPT);
-    if (m?.[1]) {
-      result.setopts.push({ option: m[1], line });
-      continue;
-    }
+      m = raw.match(P.SETOPT);
+      if (m?.[1]) {
+        result.setopts.push({ option: m[1], line, conditionalBranch });
+        continue;
+      }
 
-    m = raw.match(P.FUNCTION);
-    if (m?.[1]) {
-      result.functions.push({ name: m[1], line });
-      continue;
-    }
+      m = raw.match(P.FUNCTION);
+      if (m?.[1]) {
+        result.functions.push({ name: m[1], line, conditionalBranch });
+        continue;
+      }
 
-    m = raw.match(P.SOURCE);
-    if (m?.[1]) {
-      result.sources.push({ path: m[1], line });
-      continue;
-    }
+      m = raw.match(P.SOURCE);
+      if (m?.[1]) {
+        result.sources.push({ path: m[1], line, conditionalBranch });
+        continue;
+      }
 
-    m = raw.match(P.AUTOLOAD);
-    if (m?.[1]) {
-      result.autoloads.push({ function: m[1], line });
-      continue;
-    }
+      m = raw.match(P.AUTOLOAD);
+      if (m?.[1]) {
+        result.autoloads.push({ function: m[1], line, conditionalBranch });
+        continue;
+      }
 
-    m = raw.match(P.THEME);
-    if (m?.[1]) {
-      result.themes.push({ name: m[1], line });
-      continue;
-    }
+      m = raw.match(P.THEME);
+      if (m?.[1]) {
+        result.themes.push({ name: m[1], line, conditionalBranch });
+        continue;
+      }
 
-    m = raw.match(P.COMPLETION);
-    if (m) {
-      result.completions.push({ command: "compinit", line });
-      continue;
-    }
+      m = raw.match(P.COMPLETION);
+      if (m) {
+        result.completions.push({ command: "compinit", line, conditionalBranch });
+        continue;
+      }
 
-    m = raw.match(P.HISTORY);
-    if (m?.[1]) {
-      const variable = raw.match(/^(?:\s*)(HIST[A-Z_]*)\s*=/)?.[1] || "HIST";
-      result.history.push({ variable, value: m[1], line });
-      continue;
-    }
+      m = raw.match(P.HISTORY);
+      if (m?.[1]) {
+        const variable = raw.match(/^(?:\s*)(HIST[A-Z_]*)\s*=/)?.[1] || "HIST";
+        result.history.push({ variable, value: m[1], line, conditionalBranch });
+        continue;
+      }
 
-    const keybinding = matchKeybinding(raw);
-    if (keybinding) {
-      result.keybindings.push({ ...keybinding, line });
-      continue;
+      const keybinding = matchKeybinding(raw);
+      if (keybinding) {
+        result.keybindings.push({ ...keybinding, line, conditionalBranch });
+        continue;
+      }
+    } finally {
+      updateConditionalAfterLine(controlFlowCode, state);
+      if (openedHeredocs.length > 0) {
+        state.heredocs.push(...openedHeredocs);
+      }
     }
   }
 
@@ -578,8 +1071,8 @@ export function extractDetailed(content: string): DetailedExtraction {
 }
 
 /** Extract every recognized construct from content, with line positions. */
-export function extractEntries(content: string): RegistryEntries {
-  return extractDetailed(content).entries;
+export function extractEntries(content: string, conditionalState?: ConditionalState): RegistryEntries {
+  return extractDetailed(content, conditionalState).entries;
 }
 
 /**

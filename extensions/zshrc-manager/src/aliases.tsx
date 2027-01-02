@@ -9,6 +9,7 @@ import { deleteItem } from "./lib/delete-item";
 import { findShadowedExecutable } from "./lib/resolve";
 import { SharedActionsSection } from "./lib/shared-actions";
 import { shellQuoteSingle } from "./utils/shell-escape";
+import { areMutuallyExclusiveBranches } from "./utils/validation";
 
 /**
  * Alias item interface
@@ -16,6 +17,7 @@ import { shellQuoteSingle } from "./utils/shell-escape";
 interface AliasItem extends FilterableItem {
   name: string;
   command: string;
+  conditionalBranch?: string | undefined;
 }
 
 interface AliasesProps {
@@ -28,13 +30,15 @@ interface AliasesProps {
  * shadow a real executable on PATH
  */
 export function generateAliasWarning(alias: AliasItem, allAliases: AliasItem[]): ItemWarning | null {
-  // Check for duplicates
-  const duplicates = allAliases.filter((a) => a.name === alias.name);
-  if (duplicates.length > 1) {
-    const otherSections = duplicates
-      .filter((d) => d !== alias)
-      .map((d) => d.section)
-      .join(", ");
+  // Check for duplicates (excluding definitions in opposing branches of the same conditional)
+  const conflicting = allAliases.filter(
+    (a) =>
+      a !== alias &&
+      a.name === alias.name &&
+      !areMutuallyExclusiveBranches(alias.conditionalBranch, a.conditionalBranch),
+  );
+  if (conflicting.length > 0) {
+    const otherSections = Array.from(new Set(conflicting.map((d) => d.section))).join(", ");
     return {
       type: "duplicate",
       message: `Duplicate alias: also defined in ${otherSections}`,
