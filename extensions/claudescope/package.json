@@ -44,6 +44,13 @@
       "mode": "view"
     },
     {
+      "name": "live-agents-menu-bar",
+      "title": "ClaudeScope Menu Bar",
+      "description": "Show in the menu bar how many coding-agent sessions wait for you and how many are working",
+      "mode": "menu-bar",
+      "interval": "30s"
+    },
+    {
       "name": "open-claudescope",
       "title": "Open ClaudeScope",
       "description": "Open the local ClaudeScope web app",
