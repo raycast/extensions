@@ -1,6 +1,6 @@
 # Changelog
 
-## [Light and Dark Shortcut Icons] - {PR_MERGE_DATE}
+## [Light and Dark Shortcut Icons] - 2027-01-02
 
 - A black branch on a white keycap identifies the command in light mode. Dark mode reverses the colors.
 
