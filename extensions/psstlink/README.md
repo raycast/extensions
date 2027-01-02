@@ -26,7 +26,8 @@ Raycast already has extensions for other one-time secret services (for example *
 
 - **First-party service** — Links are created on `psstlink.com` (or a self-hosted instance via **PsstLink Base URL**), not on ots.sniptt.com, Yopass, or similar backends.
 - **Same crypto as the website** — Encryption runs in the extension before upload; the decryption key stays in the URL `#` fragment, matching the PsstLink web app and [MCP server](https://psstlink.com/connect).
-- **PsstLink-specific options** — Expiry presets and optional passphrase align with PsstLink’s `/api/slips` API, not another provider’s limits or auth model.
+- **PsstLink-specific options** — Expiry presets and optional passphrase align with PsstLink’s `/api/secrets` API, not 
+  another provider’s limits or auth model.
 
 Users who already rely on PsstLink (or Alba Web Studio’s hosted instance) need a dedicated Raycast command rather than a new backend inside an unrelated extension.
 
