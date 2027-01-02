@@ -7926,6 +7926,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "zipline",
+    title: "Zipline",
+    description:
+      "Inspect GitHub Actions runs on Zipline's hosted Linux runners, read logs and costs, rerun or cancel jobs, and manage caches and disks. On initial connection, these actions, including cache and disk deletion, are enabled within your organization role; additional sandbox, member, token and settings management is opt-in. Zipline documents dry runs and a confirmation parameter for deletions. Review changes before confirming; reruns and storage may incur charges. Disconnecting an agent does not revoke tokens or sandbox keys it created. Official hosted Streamable HTTP server at https://zipline.fast/mcp with GitHub OAuth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Zipline account is required; 12,000 vCPU-minutes per month are free without a card, then $0.001 per vCPU-minute. Storage beyond free allowances is billed separately; see https://zipline.fast/pricing and https://zipline.fast/docs/mcp.",
+    icon: "https://zipline.fast/icon-512.png",
+    homepage: "https://zipline.fast/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://zipline.fast/mcp"],
+    },
+    remoteUrl: "https://zipline.fast/mcp",
+  },
+  {
     name: "layiq-jobs",
     title: "LAYIQ Jobs",
     description:

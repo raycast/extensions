@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Zipline MCP Server] - 2027-01-02
+
+- Add Zipline to the official registry: inspect CI runs, logs and costs, rerun or cancel jobs, and manage caches and disks. Hosted Streamable HTTP server with GitHub OAuth; reruns and storage may incur charges. Additional organization management tools are opt-in.
+
 ## [Add 6 Mamba Labs servers on official APIs and open data] - 2027-01-02
 
 - Add 6 Mamba Labs MCP servers to the community registry, each on an official API or public open data source named in its description: Keepa Price History, Meta Ad Library Monitor, New Company Registrations Feed, Remote Job Boards Feed, Ticketmaster Event Prices, Website Traffic Rank Estimator. Each is a local stdio server via `npx` with your own Apify API token, billed per event to your Apify account.
