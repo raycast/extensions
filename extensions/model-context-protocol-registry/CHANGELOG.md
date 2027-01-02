@@ -24,6 +24,10 @@
 
 - Add Overchat to the official registry: generate and edit images and videos with 60 AI models. Hosted Streamable HTTP server at https://api.overchat.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
+## [Add AI K-Stock Data MCP Server] - {PR_MERGE_DATE}
+
+- Add AI K-Stock Data to the official registry: free daily end-of-day data for KOSPI, KOSDAQ and KONEX listed companies in South Korea, with prior-day settled close (not real-time), DART filing dates from the official OpenDART API, receipt times from DART's public Recent Disclosures list, and earnings. Hosted Streamable HTTP server at https://mcp.aikstockdata.com/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Skip The Rest MCP Server] - 2027-01-01
 
 - Add Skip The Rest to the official registry: finds online software for small teams, works out what it costs for their number of people and compares tools side by side, with the source page and last-seen date for each price. Data is collected automatically from vendor websites and generally rechecked every 30 days. Hosted Streamable HTTP server at https://skiptherest.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
