@@ -1,0 +1,71 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "android-emulator-launcher",
+  "title": "Android Emulator Launcher",
+  "description": "List and launch Android AVDs and switch to running emulator windows. Requires the Android SDK.",
+  "icon": "icon.png",
+  "author": "joe_jiang",
+  "categories": [
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "launch-emulator",
+      "title": "Launch Android Emulator",
+      "subtitle": "Android AVD",
+      "description": "List AVDs, then launch the selected emulator or switch to its window if it is already running",
+      "keywords": [
+        "avd",
+        "android",
+        "emulator",
+        "sdk",
+        "virtual device"
+      ],
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "emulatorPath",
+      "type": "textfield",
+      "required": false,
+      "title": "Emulator Binary Path",
+      "description": "Path to the Android SDK emulator binary. Leave empty to auto-detect the installed Android SDK.",
+      "placeholder": "~/Library/Android/sdk/emulator/emulator"
+    },
+    {
+      "name": "defaultFlags",
+      "type": "textfield",
+      "required": false,
+      "title": "Startup Flags",
+      "description": "Optional space-separated flags passed to the emulator on launch (e.g. -no-audio -no-boot-anim -gpu host).",
+      "placeholder": "-no-audio -no-boot-anim -gpu host"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "format": "prettier --write .",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.9.10",
+    "react": "^19.0.0",
+    "typescript": "^5.7.0"
+  }
+}
