@@ -2,7 +2,14 @@ import { Action, ActionPanel, Form, Toast, showHUD, PopToRootType, showToast, Ic
 import { useCachedPromise, showFailureToast, useCachedState } from "@raycast/utils";
 import { useState, useEffect, useMemo } from "react";
 import { BasecampPerson, BasecampProject, TodoList } from "../utils/types";
-import { fetchAccounts, fetchProjects, fetchTodoLists, getProjectPeople, createTodo } from "../oauth/auth";
+import {
+  fetchAccounts,
+  fetchAllPages,
+  fetchProjects,
+  fetchTodoLists,
+  getProjectPeople,
+  createTodo,
+} from "../oauth/auth";
 
 interface FormValues {
   accountId: string;
@@ -65,7 +72,8 @@ export default function CreateTodoSelectListForm() {
   } = useCachedPromise(
     async (accountId: string) => {
       if (!accountId) return { data: [] };
-      return fetchProjects(accountId, 1);
+      // A cached first page can be out of step with the later pages, which would drop or repeat projects
+      return fetchAllPages(await fetchProjects(accountId, 1, true));
     },
     [formValues.accountId || ""],
     {
@@ -74,7 +82,7 @@ export default function CreateTodoSelectListForm() {
   );
 
   // Extract projects array from the response
-  const projects: BasecampProject[] = projectsResponse?.data || [];
+  const projects: BasecampProject[] = useMemo(() => projectsResponse?.data || [], [projectsResponse]);
 
   // State for todosets
   const [todosets, setTodosets] = useState<{ id: number; title: string }[]>([]);
@@ -87,7 +95,7 @@ export default function CreateTodoSelectListForm() {
   } = useCachedPromise(
     async (accountId: string, projectId: string, todosetId: number) => {
       if (!accountId || !projectId || !todosetId) return { data: [] };
-      return fetchTodoLists(accountId, parseInt(projectId), todosetId, 1);
+      return fetchAllPages(await fetchTodoLists(accountId, parseInt(projectId), todosetId, 1));
     },
     [formValues.accountId || "", formValues.projectId || "", todosets[0]?.id || 0],
     {
@@ -219,11 +227,16 @@ export default function CreateTodoSelectListForm() {
 
     try {
       // Force refresh all data
-      await Promise.all([
+      const results = await Promise.all([
         revalidateAccounts(),
         formValues.accountId ? revalidateProjects() : Promise.resolve(),
         formValues.accountId && formValues.projectId && todosets[0]?.id ? revalidateTodoLists() : Promise.resolve(),
       ]);
+
+      // A failed load returns its error instead of throwing, a partial one is marked, and both have already shown a toast
+      const hasFailed = (result: unknown) =>
+        result instanceof Error || (result as { isPartial?: boolean } | undefined)?.isPartial;
+      if (results.some(hasFailed)) return;
 
       showToast({
         style: Toast.Style.Success,

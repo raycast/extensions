@@ -97,6 +97,26 @@ async function makeRequest<T>(url: string, token: string): Promise<PaginationRes
   };
 }
 
+export async function fetchAllPages<T>(firstPage: PaginationResponse<T>) {
+  const { token } = getAccessToken();
+  const data = [...firstPage.data];
+  let nextPage = firstPage.nextPage;
+
+  try {
+    while (nextPage) {
+      const response = await makeRequest<T>(nextPage, token);
+      data.push(...response.data);
+      nextPage = response.nextPage;
+    }
+  } catch (error) {
+    // Keep the pages that did load
+    await showFailureToast(error, { title: "Some items could not be loaded" });
+    return { data, isPartial: true };
+  }
+
+  return { data, isPartial: false };
+}
+
 export async function fetchProjects(accountId: string, page: number, forceRefresh = false) {
   // Try to get from cache first if page is 1 and not forcing refresh
   if (page === 1 && !forceRefresh) {

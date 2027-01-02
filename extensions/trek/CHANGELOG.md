@@ -1,5 +1,10 @@
 # Trek Changelog
 
+## [Show All Projects When Creating To-Dos and Meetings] - {PR_MERGE_DATE}
+
+- Fixed the project dropdown in "Create Todo" and "Schedule Meeting" only listing the first page of projects
+- Fixed the to-do list dropdown in "Create Todo" only listing the first page of to-do lists
+
 ## [Maintenance] - 2025-05-16
 
 - Remove outdated files

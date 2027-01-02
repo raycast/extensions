@@ -10,7 +10,14 @@ import {
   getPreferenceValues,
 } from "@raycast/api";
 import { useCachedPromise, showFailureToast, useCachedState } from "@raycast/utils";
-import { scheduleMeeting, getProjectPeople, fetchSchedules, fetchAccounts, fetchProjects } from "../oauth/auth";
+import {
+  scheduleMeeting,
+  getProjectPeople,
+  fetchSchedules,
+  fetchAccounts,
+  fetchAllPages,
+  fetchProjects,
+} from "../oauth/auth";
 import { showToast } from "@raycast/api";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { BasecampPerson, BasecampProject } from "../utils/types";
@@ -50,6 +57,10 @@ interface FormValues {
   notifyParticipants: boolean;
   url?: string;
 }
+
+// Stable defaults, so the effect that depends on them does not run again on every render
+const NO_PEOPLE: BasecampPerson[] = [];
+const NO_SCHEDULES: Schedule[] = [];
 
 export default function ScheduleMeetingForm() {
   const [projectPeople, setProjectPeople] = useState<BasecampPerson[]>([]);
@@ -189,7 +200,8 @@ export default function ScheduleMeetingForm() {
   const { data: projectsResponse, isLoading: isLoadingProjects } = useCachedPromise(
     async (accountId: string) => {
       if (!accountId) return { data: [] };
-      return fetchProjects(accountId, 1);
+      // A cached first page can be out of step with the later pages, which would drop or repeat projects
+      return fetchAllPages(await fetchProjects(accountId, 1, true));
     },
     [formValues.accountId || ""],
     {
@@ -232,7 +244,7 @@ export default function ScheduleMeetingForm() {
   }, [projects, savedProjectId]);
 
   // Use cached promise for project people
-  const { data: projectPeopleData = [], isLoading: isLoadingProjectPeople } = useCachedPromise(
+  const { data: projectPeopleData = NO_PEOPLE, isLoading: isLoadingProjectPeople } = useCachedPromise(
     async (accountId: string, projectId: string) => {
       if (!accountId || !projectId) return [];
       return getProjectPeople(accountId, parseInt(projectId));
@@ -244,7 +256,7 @@ export default function ScheduleMeetingForm() {
   );
 
   // Use cached promise for schedules
-  const { data: schedulesData = [], isLoading: isLoadingSchedules } = useCachedPromise(
+  const { data: schedulesData = NO_SCHEDULES, isLoading: isLoadingSchedules } = useCachedPromise(
     async (accountId: string, projectId: string) => {
       if (!accountId || !projectId) return [];
       return fetchSchedules(accountId, parseInt(projectId));
