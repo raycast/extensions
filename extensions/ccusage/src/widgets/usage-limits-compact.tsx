@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { getProgressIcon } from "@raycast/utils";
+import { upperFirst } from "es-toolkit";
 import type { ReactElement } from "react";
 import { useClaudeUsageLimits } from "../hooks/useClaudeUsageLimits";
 import { showRemainingUsage } from "../preferences";
@@ -8,7 +9,7 @@ import { getLimitRows } from "../utils/limit-rows";
 import {
   formatCredits,
   formatRelativeTime,
-  formatTimeRemaining,
+  formatResetsIn,
   formatTimeRemainingFixed,
 } from "../utils/usage-limits-formatter";
 
@@ -80,8 +81,9 @@ export default function UsageLimitsCompact() {
         const color = warningColor(row.utilization);
         const reset = row.resets_at ? formatTimeRemainingFixed(row.resets_at) : undefined;
         const tooltip = [
-          row.resets_at && `Resets in ${formatTimeRemaining(row.resets_at)}`,
+          row.resets_at && upperFirst(formatResetsIn(row.resets_at)),
           isStale && `Updated ${formatRelativeTime(lastFetched)}`,
+          isStale && (isRateLimited ? emptyState.title : error?.message),
         ]
           .filter(Boolean)
           .join(" · ");

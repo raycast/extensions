@@ -1,5 +1,9 @@
 # Slack Status Change
 
+## [Light and Dark Slack Icons] - 2027-01-02
+
+- The Slack icon now uses a light or charcoal background to match the Raycast theme.
+
 ## [Multiple Workspaces] - 2026-12-13
 
 - Connect additional Slack workspaces with **Manage Workspaces** (`⌘ + ⇧ + W`) and set, clear, or pause notifications in all of them at once

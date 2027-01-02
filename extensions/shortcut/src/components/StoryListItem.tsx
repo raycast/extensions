@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { Project, Story, StorySlim, StorySearchResult } from "@useshortcut/client";
-import { useMemberMap } from "../hooks";
+import { Workspace } from "../hooks";
 import { getOwnersAccessoryItems, getStoryColor } from "../helpers/storyHelpers";
 import StoryDetail from "./StoryDetail";
 import StoryActions from "./StoryActions";
@@ -8,14 +8,15 @@ import StoryActions from "./StoryActions";
 export default function StoryListItem({
   project,
   story,
+  workspace,
   mutate,
 }: {
   project?: Project;
   story: Story | StorySlim | StorySearchResult;
+  workspace: Workspace;
   mutate?: () => void;
 }) {
-  const memberMap = useMemberMap();
-  const owners = story.owner_ids.map((ownerId) => memberMap?.[ownerId]);
+  const owners = story.owner_ids.map((ownerId) => workspace.memberMap?.[ownerId]);
 
   return (
     <List.Item
@@ -71,6 +72,7 @@ export default function StoryListItem({
               }
             }}
             story={story}
+            workspace={workspace}
           />
         </ActionPanel>
       }

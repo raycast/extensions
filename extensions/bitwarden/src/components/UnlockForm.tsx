@@ -102,7 +102,7 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
 
   const copyUnlockError = async () => {
     if (!unlockError) return;
-    await Clipboard.copy(unlockError);
+    await Clipboard.copy(unlockError, { concealed: true });
     await showToast(Toast.Style.Success, "Error copied to clipboard");
   };
 

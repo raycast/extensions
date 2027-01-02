@@ -7,17 +7,14 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { AccountActions } from "./components/AccountActions";
 import { CardDetail } from "./components/CardDetail";
 import { getCardAccessories, getCardSubtitle } from "./components/cardListItem";
 import { SignInDetail } from "./components/SignInDetail";
 import { SimilarCardsView } from "./components/SimilarCardsView";
-import {
-  getUserFacingErrorMessage,
-  type RaycastCard,
-  searchCards,
-} from "./lib/api";
+import { type RaycastCard, searchCards } from "./lib/api";
+import { teakAtomFamily, useTeakRead } from "./lib/atoms";
 import { archiveCard } from "./lib/cardActions";
 import {
   getCardTitle,
@@ -25,90 +22,122 @@ import {
   getTeakUrl,
 } from "./lib/cardDetailModel";
 import { getCardListIcon } from "./lib/cardIcons";
-import { removeCardById } from "./lib/cardListState";
 import { TEAK_HOME_URL } from "./lib/constants";
 import { newShuffleSeed } from "./lib/shuffleSeed";
 import { useTeakAuth } from "./lib/useTeakAuth";
 
 const DECK_SIZE = 20;
 
+const deckAtom = teakAtomFamily((seed: number) =>
+  searchCards({ limit: DECK_SIZE, shuffleSeed: seed, sort: "shuffle" }),
+);
+
+interface DeckChanges {
+  added: RaycastCard[];
+  changed: ReadonlyMap<string, RaycastCard>;
+  removed: ReadonlySet<string>;
+}
+
+const NO_CHANGES: DeckChanges = {
+  added: [],
+  changed: new Map(),
+  removed: new Set(),
+};
+
 export default function RandomCardsCommand() {
   const {
+    account,
     isAuthenticated,
     error: authError,
     isLoading: isCheckingAuth,
     refresh: refreshAuth,
   } = useTeakAuth();
 
-  const [cards, setCards] = useState<RaycastCard[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [seed, setSeed] = useState(newShuffleSeed);
-  const [dealt, setDealt] = useState(0);
-  // Cards kept, trashed or gone. A late save for one doesn't deal it again;
-  // only Undo from Move to Trash does.
-  const goneIds = useRef(new Set<string>());
-
-  useEffect(() => {
-    if (isCheckingAuth) {
-      return;
-    }
-    if (!isAuthenticated) {
-      setCards([]);
-      setIsLoading(false);
-      return;
-    }
-    let isCurrent = true;
-    setIsLoading(true);
-    setError(null);
-    searchCards(
-      { limit: DECK_SIZE, shuffleSeed: seed, sort: "shuffle" },
-      "interactive",
-    )
-      .then((response) => {
-        if (isCurrent) {
-          for (const card of response.items) {
-            goneIds.current.delete(card.id);
-          }
-          setCards(response.items);
-          setDealt(response.items.length);
-        }
-      })
-      .catch((requestError) => {
-        if (isCurrent) {
-          setError(getUserFacingErrorMessage(requestError));
-          setCards([]);
-        }
-      })
-      .finally(() => {
-        if (isCurrent) {
-          setIsLoading(false);
-        }
-      });
-    return () => {
-      isCurrent = false;
-    };
-  }, [isCheckingAuth, isAuthenticated, seed]);
-
-  const handleRemoved = useCallback((cardId: string) => {
-    goneIds.current.add(cardId);
-    setCards((previous) => removeCardById(previous, cardId).cards);
-  }, []);
-
-  const handleUpdated = useCallback((next: RaycastCard) => {
-    if (goneIds.current.has(next.id)) {
-      return;
-    }
-    if (next.isArchived || next.isDeleted || next.isHidden) {
-      setCards((previous) => removeCardById(previous, next.id).cards);
-      return;
-    }
-    setCards((previous) =>
-      previous.some((card) => card.id === next.id)
-        ? previous.map((card) => (card.id === next.id ? next : card))
-        : [next, ...previous],
+  if (isCheckingAuth) {
+    return (
+      <List isLoading searchBarPlaceholder="Revisit a few cards you saved" />
     );
+  }
+
+  if (!isAuthenticated) {
+    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
+  }
+
+  return <RandomDeck key={account} refreshAuth={refreshAuth} />;
+}
+
+function RandomDeck({ refreshAuth }: { refreshAuth: () => void }) {
+  const [seed, setSeed] = useState(newShuffleSeed);
+  const [changes, setChanges] = useState(NO_CHANGES);
+  const deck = useTeakRead(deckAtom(seed));
+  const { error, isLoading } = deck;
+  // Cards kept, trashed or gone in any deck. A late save for one doesn't
+  // deal it again; only Undo from Move to Trash does, or a deck that deals it.
+  const goneIds = useRef(new Set<string>());
+  const dealtCards = useMemo(
+    () => (error ? [] : (deck.data?.items ?? [])),
+    [deck.data, error],
+  );
+  const dealt = dealtCards.length;
+  const dealtIds = useMemo(
+    () => new Set(dealtCards.map((card) => card.id)),
+    [dealtCards],
+  );
+  const cards = useMemo(() => {
+    const shown = dealtCards
+      .map((card) => changes.changed.get(card.id) ?? card)
+      .filter((card) => !changes.removed.has(card.id));
+    const saved = changes.added.filter(
+      (card) => !(dealtIds.has(card.id) || changes.removed.has(card.id)),
+    );
+    return [...saved, ...shown];
+  }, [changes, dealtCards, dealtIds]);
+
+  const remove = useCallback((cardId: string) => {
+    setChanges((previous) => ({
+      ...previous,
+      removed: new Set(previous.removed).add(cardId),
+    }));
   }, []);
+
+  const handleRemoved = useCallback(
+    (cardId: string) => {
+      goneIds.current.add(cardId);
+      remove(cardId);
+    },
+    [remove],
+  );
+
+  const handleUpdated = useCallback(
+    (next: RaycastCard) => {
+      if (goneIds.current.has(next.id) && !dealtIds.has(next.id)) {
+        return;
+      }
+      if (next.isArchived || next.isDeleted || next.isHidden) {
+        remove(next.id);
+        return;
+      }
+      setChanges((previous) => {
+        if (previous.removed.has(next.id) && goneIds.current.has(next.id)) {
+          return previous;
+        }
+        const removed = new Set(previous.removed);
+        removed.delete(next.id);
+        return {
+          added:
+            dealtIds.has(next.id) ||
+            previous.added.some((card) => card.id === next.id)
+              ? previous.added.map((card) =>
+                  card.id === next.id ? next : card,
+                )
+              : [next, ...previous.added],
+          changed: new Map(previous.changed).set(next.id, next),
+          removed,
+        };
+      });
+    },
+    [dealtIds, remove],
+  );
 
   const handleRestored = useCallback(
     (card: RaycastCard) => {
@@ -132,24 +161,17 @@ export default function RandomCardsCommand() {
   );
 
   const handleKeep = useCallback(
-    async (card: RaycastCard) => {
+    (card: RaycastCard) => {
       handleRemoved(card.id);
-      await showToast({ style: Toast.Style.Success, title: "Kept" });
+      return showToast({ style: Toast.Style.Success, title: "Kept" });
     },
     [handleRemoved],
   );
 
-  if (isCheckingAuth) {
-    return (
-      <List isLoading searchBarPlaceholder="Revisit a few cards you saved" />
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
-  }
-
-  const reshuffle = () => setSeed(newShuffleSeed());
+  const reshuffle = () => {
+    setChanges(NO_CHANGES);
+    setSeed(newShuffleSeed());
+  };
   const deckActions = (
     <>
       <ActionPanel.Section>

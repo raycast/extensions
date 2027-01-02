@@ -1,6 +1,7 @@
 import type { Tool } from "@raycast/api";
-import { setCardFavorite } from "../lib/api";
-import { parseToolCardId } from "../lib/apiParsers";
+import { Effect, Schema } from "effect";
+import { runTeak, setCardFavorite } from "../lib/api";
+import { decodeToolInput, ToolCardId } from "../lib/apiSchemas";
 
 type Input = {
   /** The Teak card id to update. */
@@ -9,21 +10,28 @@ type Input = {
   isFavorited: boolean;
 };
 
-export default async function tool(input: Input) {
-  const cardId = parseToolCardId(input.cardId);
+const InputSchema: Schema.Codec<Input, unknown> = Schema.Struct({
+  cardId: ToolCardId,
+  isFavorited: Schema.Boolean,
+});
 
-  const updated = await setCardFavorite(cardId, input.isFavorited, "silent");
-
+const favorite = Effect.fn("tools.favoriteCard")(function* (raw: unknown) {
+  const input = yield* decodeToolInput(InputSchema)(raw);
+  const updated = yield* setCardFavorite(input.cardId, input.isFavorited);
   return {
     appUrl: updated.appUrl,
     cardId: updated.id,
     isFavorited: updated.isFavorited,
-    title:
-      updated.metadataTitle ?? (updated.content.slice(0, 80) || "Untitled"),
+    title: updated.title,
   };
+});
+
+export default function tool(input: Input) {
+  return runTeak(favorite(input), "silent");
 }
 
 export const confirmation: Tool.Confirmation<Input> = (input) =>
+  // oxlint-disable-next-line teak/no-promise-code -- Raycast requires a Promise even for static tool confirmations.
   Promise.resolve({
     info: [
       { name: "Card ID", value: input.cardId },

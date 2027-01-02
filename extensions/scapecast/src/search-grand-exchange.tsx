@@ -31,7 +31,7 @@ export default function SearchGrandExchange(props: LaunchProps) {
   const favorites = useFavorites();
 
   const items = usePromise(getItems);
-  const { data: prices, error: pricesError, isLoading: pricesLoading, reload: refresh } = usePrices();
+  const { data: prices, error: pricesError, isLoading: pricesLoading, refresh } = usePrices();
   const searching = query.trim().length > 0;
 
   const allItems = items.data ?? [];
@@ -52,9 +52,10 @@ export default function SearchGrandExchange(props: LaunchProps) {
 
   const sprites = useSprites([...shownFavorites, ...results]);
   const loadError = items.data && prices ? undefined : (items.error ?? pricesError);
+  // Retry only what failed.
   const retry = () => {
-    items.revalidate();
-    refresh();
+    if (!items.data) items.revalidate();
+    if (!prices) refresh();
   };
 
   const renderItem = (item: Item) => {

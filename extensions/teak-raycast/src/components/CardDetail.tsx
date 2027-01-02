@@ -7,17 +7,18 @@ import {
   Keyboard,
   showToast,
   Toast,
-  useNavigation,
 } from "@raycast/api";
+import { Effect, Fiber, Result } from "effect";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  getCardById,
   getRecoveryHint,
   getUserFacingErrorMessage,
   RaycastApiError,
   type RaycastCard,
+  runTeak,
   setCardFavorite,
 } from "../lib/api";
+import { useTeakRead } from "../lib/atoms";
 import {
   formatFileSize,
   formatLinkCategory,
@@ -34,11 +35,14 @@ import {
 } from "../lib/cardDetailModel";
 import { formatDate, formatDateTime } from "../lib/dateFormat";
 import { doneStatusLabel, isDone } from "../lib/doneStates";
+import { cardAtom } from "../lib/reads";
+import { teakLayer } from "../lib/teak";
 import {
   deleteCardForever,
   moveCardToTrash,
   restoreFromTrash,
 } from "../lib/trashActions";
+import { usePushedView } from "../lib/usePushedView";
 import { AccountActions } from "./AccountActions";
 import { CardCopyActions, CardOrganizeActions } from "./CardOrganizeActions";
 import { getCardSavedAt } from "./cardListItem";
@@ -49,7 +53,7 @@ const MAX_METADATA_URL_LENGTH = 64;
 
 interface FavoriteMutationState {
   desired: boolean;
-  inFlight: Promise<boolean> | null;
+  inFlight: Fiber.Fiber<boolean> | null;
   lastServer: boolean;
   timer: ReturnType<typeof setTimeout> | null;
 }
@@ -105,15 +109,11 @@ export function CardDetail({
   onNavigateBackAfterDelete,
   onSignedOut,
 }: CardDetailProps) {
-  const { pop } = useNavigation();
+  const { openedIn, pop } = usePushedView();
   const [cardState, setCardState] = useState(card);
   const [isDeleting, setIsDeleting] = useState(false);
-  // A list holds cards without their `[[` links; the single-card read has them.
-  const [linkRefs, setLinkRefs] = useState<
-    Pick<RaycastCard, "backlinks" | "links">
-  >({ backlinks: card.backlinks, links: card.links });
+  const fullCard = useTeakRead(cardAtom(card.id)).data;
   const cardStateRef = useRef(card);
-  const isOpenRef = useRef<boolean>(true);
   const favoriteMutationRef = useRef<FavoriteMutationState>({
     desired: card.isFavorited,
     inFlight: null,
@@ -146,63 +146,70 @@ export function CardDetail({
     [onCardUpdated],
   );
 
-  const flushFavoriteCommit = useCallback((): Promise<boolean> => {
+  const flushFavoriteCommit = useCallback(() => {
     const mutationState = favoriteMutationRef.current;
     if (mutationState.inFlight) {
-      return mutationState.inFlight;
+      return Fiber.join(mutationState.inFlight);
     }
 
-    const commit = async (): Promise<boolean> => {
+    const commit = Effect.gen(function* () {
       while (mutationState.desired !== mutationState.lastServer) {
         const current = cardStateRef.current;
         const desiredValue = mutationState.desired;
 
-        try {
-          const updated = await setCardFavorite(
-            current.id,
-            desiredValue,
-            "interactive",
-          );
+        const outcome = yield* Effect.result(
+          setCardFavorite(current.id, desiredValue),
+        );
+        if (Result.isSuccess(outcome)) {
+          const updated = outcome.success;
           mutationState.lastServer = updated.isFavorited;
           emitCardUpdate(updated);
-        } catch (error) {
+        } else {
+          const error = outcome.failure;
           if (error instanceof RaycastApiError && error.code === "NOT_FOUND") {
             onCardDeleted(current.id);
-            await showToast({
-              style: Toast.Style.Failure,
-              title: "Card no longer exists",
-              message: "It was removed from your list.",
-            });
-            if (isOpenRef.current) {
-              isOpenRef.current = false;
-              pop();
-            }
+            yield* Effect.promise(() =>
+              showToast({
+                style: Toast.Style.Failure,
+                title: "Card no longer exists",
+                message: "It was removed from your list.",
+              }),
+            );
+            pop();
             return false;
           }
 
           mutationState.desired = mutationState.lastServer;
-          // Straight to the list too: a commit flushed on the way out has no
-          // detail left to patch.
           emitCardUpdate({
             ...cardStateRef.current,
             isFavorited: mutationState.lastServer,
           });
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Favorite update failed",
-            message: toToastMessage(error),
-          });
+          yield* Effect.promise(() =>
+            showToast({
+              style: Toast.Style.Failure,
+              title: "Favorite update failed",
+              message: toToastMessage(error),
+            }),
+          );
           return true;
         }
       }
       return true;
-    };
-
-    mutationState.inFlight = commit().finally(() => {
-      mutationState.inFlight = null;
     });
-    return mutationState.inFlight;
-  }, [emitCardUpdate, onCardDeleted, pop]);
+    const fiber = Effect.runFork(
+      Effect.provide(
+        commit,
+        teakLayer("interactive", { oneAccount: true, startedIn: openedIn }),
+      ),
+    );
+    mutationState.inFlight = fiber;
+    fiber.addObserver(() => {
+      if (mutationState.inFlight === fiber) {
+        mutationState.inFlight = null;
+      }
+    });
+    return Fiber.join(fiber);
+  }, [emitCardUpdate, onCardDeleted, openedIn, pop]);
   const flushFavoriteCommitRef = useRef(flushFavoriteCommit);
   useEffect(() => {
     flushFavoriteCommitRef.current = flushFavoriteCommit;
@@ -219,7 +226,7 @@ export function CardDetail({
 
       mutationState.timer = setTimeout(() => {
         mutationState.timer = null;
-        void flushFavoriteCommit();
+        Effect.runFork(flushFavoriteCommit());
       }, FAVORITE_MUTATION_DEBOUNCE_MS);
     },
     [flushFavoriteCommit],
@@ -247,44 +254,73 @@ export function CardDetail({
     pop();
   }, [onNavigateBackAfterDelete, pop]);
 
-  const handleMoveToTrash = useCallback(async () => {
-    if (isDeleting) {
-      return;
-    }
-    setIsDeleting(true);
-    try {
-      if (!(await settleFavorite())) {
-        return;
-      }
-      const moved = await moveCardToTrash(cardStateRef.current, {
-        onRemoved: onCardDeleted,
-        onRestored: onCardRestored,
-      });
-      if (moved) {
-        leaveDetail();
-      }
-    } finally {
-      setIsDeleting(false);
-    }
-  }, [isDeleting, leaveDetail, onCardDeleted, onCardRestored, settleFavorite]);
+  const handleMoveToTrash = useCallback(
+    () =>
+      runTeak(
+        Effect.gen(function* () {
+          if (isDeleting) {
+            return;
+          }
+          setIsDeleting(true);
+          yield* Effect.gen(function* () {
+            if (!(yield* settleFavorite())) {
+              return;
+            }
+            const moved = yield* moveCardToTrash(cardStateRef.current, {
+              onRemoved: onCardDeleted,
+              onRestored: onCardRestored,
+            });
+            if (moved) {
+              leaveDetail();
+            }
+          }).pipe(Effect.ensuring(Effect.sync(() => setIsDeleting(false))));
+        }),
+        "interactive",
+        openedIn,
+      ),
+    [
+      isDeleting,
+      leaveDetail,
+      onCardDeleted,
+      onCardRestored,
+      openedIn,
+      settleFavorite,
+    ],
+  );
 
-  const handleRestore = useCallback(async () => {
-    if (!(await settleFavorite())) {
-      return;
-    }
-    if (await restoreFromTrash(cardStateRef.current, onCardDeleted)) {
-      leaveDetail();
-    }
-  }, [leaveDetail, onCardDeleted, settleFavorite]);
+  const handleRestore = useCallback(
+    () =>
+      runTeak(
+        Effect.gen(function* () {
+          if (!(yield* settleFavorite())) {
+            return;
+          }
+          if (yield* restoreFromTrash(cardStateRef.current, onCardDeleted)) {
+            leaveDetail();
+          }
+        }),
+        "interactive",
+        openedIn,
+      ),
+    [leaveDetail, onCardDeleted, openedIn, settleFavorite],
+  );
 
-  const handleDeleteForever = useCallback(async () => {
-    if (!(await settleFavorite())) {
-      return;
-    }
-    if (await deleteCardForever(cardStateRef.current, onCardDeleted)) {
-      leaveDetail();
-    }
-  }, [leaveDetail, onCardDeleted, settleFavorite]);
+  const handleDeleteForever = useCallback(
+    () =>
+      runTeak(
+        Effect.gen(function* () {
+          if (!(yield* settleFavorite())) {
+            return;
+          }
+          if (yield* deleteCardForever(cardStateRef.current, onCardDeleted)) {
+            leaveDetail();
+          }
+        }),
+        "interactive",
+        openedIn,
+      ),
+    [leaveDetail, onCardDeleted, openedIn, settleFavorite],
+  );
 
   const tagAction = useCallback(
     (tag: string) =>
@@ -314,34 +350,19 @@ export function CardDetail({
     };
   }, [card.id, card]);
 
-  useEffect(() => {
-    let isMounted = true;
-    getCardById(card.id, "interactive")
-      .then((full) => {
-        if (isMounted) {
-          setLinkRefs({ backlinks: full.backlinks, links: full.links });
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      isMounted = false;
-    };
-  }, [card.id]);
-
   // Leaving the detail sends a favorite change still waiting on its debounce,
   // since the list already shows it.
-  useEffect(() => {
-    isOpenRef.current = true;
-    return () => {
-      isOpenRef.current = false;
+  useEffect(
+    () => () => {
       const mutationState = favoriteMutationRef.current;
       if (mutationState.timer) {
         clearTimeout(mutationState.timer);
         mutationState.timer = null;
-        void flushFavoriteCommitRef.current();
+        Effect.runFork(flushFavoriteCommitRef.current());
       }
-    };
-  }, []);
+    },
+    [],
+  );
 
   const openableUrl = getOpenableUrl(cardState);
   const domain = getCardDomain(cardState);
@@ -353,16 +374,19 @@ export function CardDetail({
     () =>
       getDetailMarkdown({
         ...cardState,
-        backlinks: cardState.backlinks ?? linkRefs.backlinks,
-        links: cardState.links ?? linkRefs.links,
+        backlinks: cardState.backlinks ?? fullCard?.backlinks ?? card.backlinks,
+        links: cardState.links ?? fullCard?.links ?? card.links,
       }),
-    [cardState, linkRefs],
+    [card, cardState, fullCard],
   );
   const byline = getLinkByline(cardState);
   const publishedDate = getLinkPublishedDate(cardState);
   const source = getCardSource(cardState);
   const inTrash = Boolean(cardState.isDeleted);
   const colors = cardState.colors ?? [];
+  const suggestedTags = cardState.aiTags.filter(
+    (tag) => !cardState.tags.includes(tag),
+  );
   const linkFacts = cardState.linkFacts ?? [];
 
   const statusChips = getDetailStatusChips(cardState);
@@ -476,9 +500,7 @@ export function CardDetail({
             beforeSignOut={settleFavorite}
             onSignedOut={() => {
               onSignedOut?.();
-              if (isOpenRef.current) {
-                pop();
-              }
+              pop();
             }}
           />
         </ActionPanel>
@@ -495,7 +517,7 @@ export function CardDetail({
               />
             ))}
           </Detail.Metadata.TagList>
-          {cardState.tags.length > 0 ? (
+          {cardState.tags.length + suggestedTags.length > 0 ? (
             <Detail.Metadata.TagList title="Tags">
               {cardState.tags.map((tag) => (
                 <Detail.Metadata.TagList.Item
@@ -504,12 +526,9 @@ export function CardDetail({
                   text={tag}
                 />
               ))}
-            </Detail.Metadata.TagList>
-          ) : null}
-          {cardState.aiTags.length > 0 ? (
-            <Detail.Metadata.TagList title="AI Tags">
-              {cardState.aiTags.map((tag) => (
+              {suggestedTags.map((tag) => (
                 <Detail.Metadata.TagList.Item
+                  color={Color.SecondaryText}
                   key={`ai-tag-${tag}`}
                   onAction={tagAction(tag)}
                   text={tag}

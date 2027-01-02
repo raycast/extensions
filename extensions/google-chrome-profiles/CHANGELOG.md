@@ -1,5 +1,9 @@
 # Google Chrome Profiles Changelog
 
+## [Light and Dark Chrome Icons] - 2027-01-02
+
+- The Chrome icon uses a light tile in light themes and a near-black tile in dark themes.
+
 ## [Ask AI Support and Profile Email Masking] - 2026-11-24
 
 - Use Raycast AI to list visible browser profiles, switch profiles, or open a web URL in a specific profile.

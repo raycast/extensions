@@ -7,7 +7,7 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { AccountActions } from "./components/AccountActions";
 import { CardsListCommand } from "./components/CardsListCommand";
 import { SignInDetail } from "./components/SignInDetail";
@@ -16,25 +16,23 @@ import {
   MergeTagList,
   RenameTagForm,
 } from "./components/TagForms";
-import {
-  getUserFacingErrorMessage,
-  listTags,
-  searchCards,
-  type TagSummary,
-} from "./lib/api";
+import type { TagSummary } from "./lib/api";
+import { useTeakRead } from "./lib/atoms";
+import { tagsAtom } from "./lib/reads";
+import { useAccountText } from "./lib/useAccountText";
+import { usePushedView } from "./lib/usePushedView";
 import { useTeakAuth } from "./lib/useTeakAuth";
 
 function TagCardsView({ tag }: { tag: string }) {
+  usePushedView();
   return (
     <CardsListCommand
       emptyDescription={`No cards are tagged with "${tag}" right now.`}
       emptyIcon={Icon.Tag}
       emptyTitle={`No cards tagged "${tag}"`}
-      loadCards={(input) =>
-        searchCards({ ...input, limit: 50, tag }, "interactive")
-      }
       navigationTitle={`Tag: ${tag}`}
       removeTagFilterFromList
+      scope={{ tag }}
       scopeTag={tag}
       searchBarPlaceholder={`Search within "${tag}", or filter with fav, sort:oldest`}
       sectionTitle={`Tagged "${tag}"`}
@@ -49,50 +47,7 @@ export default function TagsCommand() {
     isLoading: isCheckingAuth,
     refresh: refreshAuth,
   } = useTeakAuth();
-
-  const [tags, setTags] = useState<TagSummary[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [searchText, setSearchText] = useState("");
-
-  const { push } = useNavigation();
-
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const response = await listTags("interactive");
-      setTags(response.items);
-    } catch (requestError) {
-      setError(getUserFacingErrorMessage(requestError));
-      setTags([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isCheckingAuth) {
-      return;
-    }
-
-    if (!isAuthenticated) {
-      setTags([]);
-      setIsLoading(false);
-      return;
-    }
-
-    void load();
-  }, [isCheckingAuth, isAuthenticated, load]);
-
-  const filteredTags = useMemo(() => {
-    const normalized = searchText.trim().toLowerCase();
-    if (!normalized) {
-      return tags;
-    }
-    return tags.filter((tag) => tag.name.toLowerCase().includes(normalized));
-  }, [searchText, tags]);
-
+  const [searchText, setSearchText] = useAccountText();
   const searchBar = {
     onSearchTextChange: setSearchText,
     searchBarPlaceholder: "Filter tags…",
@@ -102,6 +57,50 @@ export default function TagsCommand() {
   if (isCheckingAuth) {
     return <List isLoading {...searchBar} />;
   }
+
+  if (!isAuthenticated) {
+    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
+  }
+
+  return (
+    <TagsList
+      refreshAuth={refreshAuth}
+      searchBar={searchBar}
+      searchText={searchText}
+    />
+  );
+}
+
+function TagsList({
+  refreshAuth,
+  searchBar,
+  searchText,
+}: {
+  refreshAuth: () => void;
+  searchBar: {
+    onSearchTextChange: (text: string) => void;
+    searchBarPlaceholder: string;
+    searchText: string;
+  };
+  searchText: string;
+}) {
+  const { push } = useNavigation();
+  const read = useTeakRead(tagsAtom);
+  const { error, isLoading } = read;
+  const items = read.data?.items;
+  const tags = useMemo<TagSummary[]>(
+    () => (error ? [] : (items ?? [])),
+    [error, items],
+  );
+  const load = read.reload;
+
+  const filteredTags = useMemo(() => {
+    const normalized = searchText.trim().toLowerCase();
+    if (!normalized) {
+      return tags;
+    }
+    return tags.filter((tag) => tag.name.toLowerCase().includes(normalized));
+  }, [searchText, tags]);
 
   const listActions = (
     <>
@@ -116,10 +115,6 @@ export default function TagsCommand() {
       <AccountActions onSignedOut={refreshAuth} />
     </>
   );
-
-  if (!isAuthenticated) {
-    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
-  }
 
   return (
     <List isLoading={isLoading} {...searchBar}>

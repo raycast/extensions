@@ -1,20 +1,11 @@
-import {
-  Action,
-  ActionPanel,
-  closeMainWindow,
-  Icon,
-  Keyboard,
-  List,
-  LocalStorage,
-  open,
-  PopToRootType,
-} from "@raycast/api";
+import { Action, ActionPanel, closeMainWindow, Icon, Keyboard, List, LocalStorage, PopToRootType } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { readGitStatus, type GitStatus } from "./git";
 import { gitAccessories } from "./git-accessories";
 import { ProjectAliasForm } from "./project-alias";
 import { projectLabel, readRecentProjects } from "./projects";
+import { openInWinc } from "./winc";
 
 type Aliases = Record<string, string>;
 
@@ -45,7 +36,7 @@ function useGitStatuses(projects?: string[]) {
 
 async function openProject(path: string) {
   try {
-    await open(path, "com.deeix.winc");
+    await openInWinc(path);
   } catch (error) {
     await showFailureToast(error, { title: "Could Not Open Project in Winc" });
     return;

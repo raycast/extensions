@@ -97,7 +97,7 @@ function ItemFieldList({ item, folderName, pendingField }: ItemFieldListProps) {
                   id={field.id}
                   title={field.label}
                   subtitle={masked ? SECRETS_MASK : "Loading…"}
-                  icon={masked ? Icon.EyeDisabled : field.icon ?? Icon.Clipboard}
+                  icon={masked ? Icon.EyeDisabled : (field.icon ?? Icon.Clipboard)}
                   actions={
                     field.type === "totp" ? undefined : (
                       <ActionPanel>
@@ -250,7 +250,7 @@ function HiddenItemField({ item, onToggleDetailPanel }: HiddenItemFieldProps) {
     <BaseItemField
       id={item.id}
       label={item.label}
-      displayValue={isShowing ? item.displayValue ?? item.value : SECRETS_MASK}
+      displayValue={isShowing ? (item.displayValue ?? item.value) : SECRETS_MASK}
       detailValue={isShowing ? item.value : SECRETS_MASK}
       icon={item.icon ?? (isShowing ? showingIcon : hiddenIcon)}
       onToggleDetailPanel={onToggleDetailPanel}
@@ -287,7 +287,7 @@ function TotpItemField({ item, onToggleDetailPanel }: TotpItemFieldProps) {
     <BaseItemField
       id={item.id}
       label={item.label}
-      displayValue={isShowing ? item.displayValue ?? item.value : ""}
+      displayValue={isShowing ? (item.displayValue ?? item.value) : ""}
       detailValue={isShowing ? item.value : ""}
       icon={item.icon}
       accessories={item.accessories}

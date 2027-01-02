@@ -1,47 +1,59 @@
 import { getSelectedText, showToast, Toast } from "@raycast/api";
+import { Effect, Result } from "effect";
+import { runTeak } from "./lib/api";
 import {
   ensureCredentialsForNoViewCommand,
   extractFirstHttpUrl,
   saveCardWithFeedback,
 } from "./lib/capture";
 
-export default async function SaveSelectedTextCommand() {
-  if (!(await ensureCredentialsForNoViewCommand())) {
-    return;
-  }
+export default function SaveSelectedTextCommand() {
+  return runTeak(
+    Effect.gen(function* () {
+      if (!(yield* ensureCredentialsForNoViewCommand)) {
+        return;
+      }
 
-  let selectedText = "";
-  try {
-    selectedText = (await getSelectedText()).trim();
-  } catch {
-    await showToast({
-      message:
-        "Highlight text in any app, then run this command again. Some apps do not expose their selection to macOS.",
-      style: Toast.Style.Failure,
-      title: "Nothing selected",
-    });
-    return;
-  }
+      const selection = yield* Effect.result(
+        Effect.tryPromise(() => getSelectedText()),
+      );
+      if (Result.isFailure(selection)) {
+        yield* Effect.promise(() =>
+          showToast({
+            message:
+              "Highlight text in any app, then run this command again. Some apps do not expose their selection to macOS.",
+            style: Toast.Style.Failure,
+            title: "Nothing selected",
+          }),
+        );
+        return;
+      }
 
-  if (!selectedText) {
-    await showToast({
-      message: "Highlight some text, then run this command again.",
-      style: Toast.Style.Failure,
-      title: "Selection is empty",
-    });
-    return;
-  }
+      const selectedText = selection.success.trim();
+      if (!selectedText) {
+        yield* Effect.promise(() =>
+          showToast({
+            message: "Highlight some text, then run this command again.",
+            style: Toast.Style.Failure,
+            title: "Selection is empty",
+          }),
+        );
+        return;
+      }
 
-  const url = extractFirstHttpUrl(selectedText);
+      const url = extractFirstHttpUrl(selectedText);
 
-  await saveCardWithFeedback(
-    {
-      content: selectedText,
-      source: "raycast_selected_text",
-      url: url ?? undefined,
-    },
-    {
-      loadingTitle: "Saving selection...",
-    },
+      yield* saveCardWithFeedback(
+        {
+          content: selectedText,
+          source: "raycast_selected_text",
+          url: url ?? undefined,
+        },
+        {
+          loadingTitle: "Saving selection...",
+        },
+      );
+    }),
+    "silent",
   );
 }
