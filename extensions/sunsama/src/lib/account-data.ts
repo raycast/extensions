@@ -10,15 +10,12 @@ export const LAST_CHANNEL_KEY = "sunsama-last-channel";
 
 /**
  * Remove what is stored about the signed-in account, so the next one to sign in
- * doesn't see it. `keepPicks` leaves the default and last-used channels, for a
- * sign-in that merely expired. Credentials are handled in `mcp`.
+ * doesn't see it. Credentials are handled in `mcp`.
  */
-export async function clearAccountData(keepPicks = false): Promise<void> {
+export async function clearAccountData(): Promise<void> {
   await LocalStorage.removeItem(CHANNELS_KEY);
-  if (!keepPicks) {
-    await LocalStorage.removeItem(DEFAULT_CHANNEL_KEY);
-    await LocalStorage.removeItem(LAST_CHANNEL_KEY);
-  }
+  await LocalStorage.removeItem(DEFAULT_CHANNEL_KEY);
+  await LocalStorage.removeItem(LAST_CHANNEL_KEY);
   clearCaches();
 }
 

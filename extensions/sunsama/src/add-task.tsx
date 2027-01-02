@@ -9,7 +9,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { FormValidation, useCachedPromise, useForm } from "@raycast/utils";
+import { FormValidation, useForm } from "@raycast/utils";
 import { withAccountCheck } from "./components/with-account-check";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -19,7 +19,7 @@ import {
   rememberLastChannel,
   setChannel,
 } from "./lib/sunsama-client";
-import { warmUp } from "./lib/mcp";
+import { requireSession } from "./lib/mcp";
 import { ChannelPickState, nextChannelPickState } from "./lib/channels";
 import { toDayString } from "./lib/date";
 import { reportError } from "./lib/errors";
@@ -31,6 +31,8 @@ import {
   useChannels,
 } from "./components/channel-dropdown";
 import { PlanningFields } from "./components/planning-fields";
+import { useAccountPromise } from "./lib/use-account-promise";
+import { useFormSession } from "./lib/use-form-session";
 
 interface FormValues {
   task: string;
@@ -59,15 +61,10 @@ function AddTask() {
   const rememberFor = Number(rememberChannelMinutes) || 0;
   const channels = useChannels();
 
-  // Nothing else in this form touches the server — the stored channel list is
-  // read from disk — so without this the MCP handshake happens on submit, in
-  // front of the user. Opening it on mount overlaps it with the typing.
-  useEffect(warmUp, []);
-
   // The channel to start on: the one just used, while it's still recent, and
   // otherwise the saved default. Resolved together so the field is only set
   // once and doesn't visibly change under the cursor.
-  const { data: startingChannel } = useCachedPromise(
+  const { data: startingChannel } = useAccountPromise(
     async (minutes: number) => {
       const recent = await getRecentChannel(minutes);
       if (recent) return recent;
@@ -110,6 +107,12 @@ function AddTask() {
   const [channelPick, setChannelPick] = useState<ChannelPickState>({
     autoFilled: null,
     touched: false,
+  });
+
+  const submitSession = useFormSession(() => {
+    setValue("channel", "");
+    setValue("objective", "");
+    setChannelPick({ autoFilled: "", touched: false });
   });
 
   // On the very first run (no cache yet), apply it once it resolves — but never
@@ -158,6 +161,9 @@ function AddTask() {
     const deferToAutomation = !!url && !channelPick.touched;
 
     try {
+      const session = await submitSession(
+        Boolean(values.channel || values.objective),
+      );
       const created = await createTask({
         title,
         day: toDayString(values.day ?? new Date()),
@@ -187,6 +193,7 @@ function AddTask() {
         // invite a retry that creates a duplicate — say what actually went
         // wrong instead and leave the task standing without a channel.
         try {
+          await requireSession(session);
           await setChannel(created.id, values.channel);
         } catch {
           channelFailed = true;
@@ -199,6 +206,7 @@ function AddTask() {
       // when the fallback didn't take.
       await rememberLastChannel(
         channelFailed ? "" : created.channel || values.channel || "",
+        session,
       );
       await toast.hide();
       // Close and go back to root. Without an explicit type this follows the

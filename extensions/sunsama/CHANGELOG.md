@@ -23,7 +23,8 @@
 - Update the icon to Sunsama's new logo.
 - Clearing a task's time estimate in Edit Task now removes it.
 - Signing out no longer opens the sign-in page again, and now also clears saved
-  tasks and your default channel.
+  tasks and your default channel. Everything saved now belongs to one sign-in,
+  so pick your default channel again after updating.
 - Fix being signed out when several requests renewed the sign-in at once, and
   sign-ins failing when they took more than a minute.
 - Fix a running timer counting its current session twice.

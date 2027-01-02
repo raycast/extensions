@@ -1,3 +1,4 @@
+import { connectedSession, requireSession } from "../lib/mcp";
 import { Tool } from "@raycast/api";
 import {
   alignWithObjective,
@@ -48,8 +49,9 @@ const orNull = <T extends string>(value: T) =>
  * priority, due date, or objective. Only the fields given are changed.
  *
  * Each field is its own request to Sunsama, so one can fail after another has
- * already landed. Every field is attempted, and the result says which ones
- * changed and which failed, so a retry can be limited to what didn't take.
+ * already landed. Every field is attempted unless the sign-in ends, and the
+ * result says which ones changed and which failed, so a retry can be limited to
+ * what didn't take.
  */
 export default async function tool(input: Input) {
   const { taskId } = input;
@@ -70,6 +72,7 @@ export default async function tool(input: Input) {
     edits.push([
       "timeEstimate",
       async () => {
+        const session = await connectedSession();
         const task = await getTask(taskId);
         const steps = plannedTimeSteps(
           taskId,
@@ -79,6 +82,7 @@ export default async function tool(input: Input) {
         let cleared = 0;
         try {
           for (const step of steps) {
+            await requireSession(session);
             await step.run();
             if (step.clears) cleared++;
           }
@@ -119,8 +123,10 @@ export default async function tool(input: Input) {
 
   const changed: string[] = [];
   const failed: Array<{ field: string; error: string }> = [];
+  const session = await connectedSession();
   for (const [field, run] of edits) {
     try {
+      await requireSession(session);
       await run();
       changed.push(field);
     } catch (error) {

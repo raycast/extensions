@@ -6,7 +6,6 @@ import {
   Icon,
   Widget,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
 import { withAccountCheck } from "../components/with-account-check";
 import {
   emptyText,
@@ -31,6 +30,7 @@ import { formatDuration } from "../lib/time";
 import { taskUrl, workspaceSlug } from "../lib/urls";
 import { Task } from "../lib/types";
 import { parseWeekStart, weekStart, widgetTasks } from "../lib/week";
+import { useAccountPromise } from "../lib/use-account-promise";
 
 /** Tasks and timers together, so the card is saved with both in place. */
 async function load(range: string, day: string): Promise<DayTasks[]> {
@@ -72,7 +72,7 @@ function TasksWidget() {
   const from =
     range === "today" ? today : weekStart(today, parseWeekStart(weekStartsOn));
 
-  const { data, isLoading, error, mutate, revalidate } = useCachedPromise(
+  const { data, isLoading, error, mutate, revalidate } = useAccountPromise(
     load,
     [range, from],
     // A background refresh has nobody to tell; the card itself shows it.

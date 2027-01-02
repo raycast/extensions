@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { FormValidation, useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
+import { useFormSession } from "../lib/use-form-session";
 import { createObjective } from "../lib/sunsama-client";
 import { runWithToast } from "../lib/errors";
 import {
@@ -28,7 +29,7 @@ export function AddObjectiveForm({ weekStartDay, onSaved }: Props) {
   const inFlight = useRef(false);
   const channels = useChannels();
 
-  const { handleSubmit, itemProps } = useForm<FormValues>({
+  const { handleSubmit, itemProps, setValue } = useForm<FormValues>({
     async onSubmit(values) {
       if (inFlight.current) return;
       inFlight.current = true;
@@ -39,13 +40,15 @@ export function AddObjectiveForm({ weekStartDay, onSaved }: Props) {
           success: "Objective added",
           failure: "Failed to add objective",
         },
-        () =>
-          createObjective({
+        async () => {
+          await submitSession(Boolean(values.channel));
+          await createObjective({
             title: values.title.trim(),
             weekStartDay,
             notes: values.notes.trim() || undefined,
             channel: values.channel || undefined,
-          }),
+          });
+        },
       );
       setSaving(false);
       inFlight.current = false;
@@ -57,6 +60,7 @@ export function AddObjectiveForm({ weekStartDay, onSaved }: Props) {
     initialValues: { title: "", notes: "", channel: "" },
     validation: { title: FormValidation.Required },
   });
+  const submitSession = useFormSession(() => setValue("channel", ""));
 
   return (
     <Form

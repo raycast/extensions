@@ -8,7 +8,6 @@ import {
   Keyboard,
   List,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import {
   completeSubtask,
@@ -21,7 +20,8 @@ import {
   uncompleteSubtask,
   withActiveTimers,
 } from "../lib/sunsama-client";
-import { reportError, runWithToast } from "../lib/errors";
+import { AuthRequiredError, reportError, runWithToast } from "../lib/errors";
+import { shownSession } from "../lib/mcp";
 import { elapsedSeconds, formatElapsed } from "../lib/time";
 import { xShortcut } from "../lib/shortcuts";
 import { Subtask, Task } from "../lib/types";
@@ -29,6 +29,7 @@ import { EditSubtaskForm } from "./edit-subtask-form";
 import { AddSubtasksForm } from "./add-subtasks-form";
 import { SetTimeForm } from "./set-time-form";
 import { TrackTimeForm } from "./track-time-form";
+import { useAccountPromise } from "../lib/use-account-promise";
 
 interface Props {
   task: Task;
@@ -57,7 +58,7 @@ function accessories(subtask: Subtask, now: number): List.Item.Accessory[] {
 }
 
 export function SubtasksList({ task, onChanged }: Props) {
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useAccountPromise(
     (id: string) => getTask(id),
     [task.id],
     {
@@ -66,14 +67,20 @@ export function SubtasksList({ task, onChanged }: Props) {
     },
   );
   // Fetched separately so the subtask list isn't gated on it.
-  const { data: timers, revalidate: revalidateTimer } = useCachedPromise(
+  const { data: timers, revalidate: revalidateTimer } = useAccountPromise(
     getActiveTimers,
     [],
     { onError: () => undefined },
   );
 
   const current = withActiveTimers([data ?? task], timers ?? [])[0];
-  const subtasks = current.subtasks;
+  // Signed out while this was open: they may not be the next account's. Until
+  // the task loads under a new sign-in, all there is to show is the old one.
+  const [openedIn] = useState(shownSession);
+  const signedOut =
+    error instanceof AuthRequiredError ||
+    (shownSession() !== openedIn && (!data || data === task));
+  const subtasks = signedOut ? [] : current.subtasks;
 
   const [now, setNow] = useState(() => Date.now());
   const hasRunningTimer = subtasks.some((s) => s.timerStart);

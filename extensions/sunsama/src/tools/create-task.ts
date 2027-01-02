@@ -1,4 +1,5 @@
 import { createTask, rememberLastChannel } from "../lib/sunsama-client";
+import { connectedSession } from "../lib/mcp";
 import { dayOrToday, parseDay } from "../lib/date";
 import { checkMinutes } from "../lib/time";
 
@@ -56,6 +57,7 @@ export default async function tool(input: Input) {
     throw new Error("Give a title or a url.");
   }
 
+  const session = await connectedSession();
   const created = await createTask({
     title: input.title,
     day: dayOrToday(input.day),
@@ -78,7 +80,7 @@ export default async function tool(input: Input) {
     objectiveId: input.objectiveId?.trim() || undefined,
   });
 
-  await rememberLastChannel(input.channel || created.channel || "");
+  await rememberLastChannel(input.channel || created.channel || "", session);
   return {
     id: created.id,
     title: created.title,

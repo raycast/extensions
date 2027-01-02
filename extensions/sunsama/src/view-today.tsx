@@ -6,7 +6,6 @@ import {
   Keyboard,
   List,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
 import { withAccountCheck } from "./components/with-account-check";
 import { useState } from "react";
 import { LoadErrorView } from "./components/load-error-view";
@@ -16,6 +15,7 @@ import { DayTasks, getObjectives, getTasksForDay } from "./lib/sunsama-client";
 import { todayString } from "./lib/date";
 import { workspaceSlug } from "./lib/urls";
 import { useTaskDays } from "./lib/use-task-days";
+import { useAccountPromise } from "./lib/use-account-promise";
 
 // A dimmer, semi-transparent grey for the "nothing left to do" sun. Raycast
 // boosts low-contrast tints back up by default, which would undo the
@@ -37,7 +37,7 @@ function ViewToday() {
     today,
   );
   // Only offered for linking, so failing to read them must not get in the way.
-  const { data: objectives } = useCachedPromise(getObjectives, [today], {
+  const { data: objectives } = useAccountPromise(getObjectives, [today], {
     onError: () => undefined,
   });
 

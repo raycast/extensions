@@ -1,5 +1,4 @@
 import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
 import { withAccountCheck } from "../components/with-account-check";
 import {
   emptyText,
@@ -15,9 +14,10 @@ import { todayString } from "../lib/date";
 import { runWithToast } from "../lib/errors";
 import { Objective } from "../lib/types";
 import { WIDGET_LIMIT } from "../lib/week";
+import { useAccountPromise } from "../lib/use-account-promise";
 
 function ObjectivesWidget() {
-  const { data, isLoading, error, mutate, revalidate } = useCachedPromise(
+  const { data, isLoading, error, mutate, revalidate } = useAccountPromise(
     getObjectives,
     [todayString()],
     // A background refresh has nobody to tell; the card itself shows it.

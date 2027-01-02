@@ -1,7 +1,7 @@
 import { Color, Form, Icon } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
 import { PRIORITIES, PRIORITY_KEYS } from "../lib/priority";
 import { getObjectives } from "../lib/sunsama-client";
+import { useAccountPromise } from "../lib/use-account-promise";
 
 interface Props {
   mode: Partial<Form.ItemProps<string>> & { id: string };
@@ -25,7 +25,7 @@ export function PlanningFields({
     data: objectives = [],
     isLoading,
     error,
-  } = useCachedPromise(getObjectives, [day], { onError: () => undefined });
+  } = useAccountPromise(getObjectives, [day], { onError: () => undefined });
   const selected = objective.value;
 
   return (

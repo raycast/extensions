@@ -13,7 +13,8 @@ import {
   callTool,
   callToolJson,
   clearIfSignedOut,
-  isSignedIn,
+  connectedSession,
+  isCurrentSession,
   readResourceJson,
   readSignedIn,
 } from "./mcp";
@@ -139,12 +140,35 @@ async function inBatches<T>(
   return { results, failure };
 }
 
-/** Store something about the account, unless it has been signed out of. */
-async function saveForAccount(key: string, value: unknown): Promise<boolean> {
-  const text = JSON.stringify(value);
-  if (!(await isSignedIn())) return false;
+/**
+ * Store something about the account it came from, given the sign-in it was read
+ * or chosen under. Refused once that sign-in is over, even if someone is signed
+ * in again. Returns whether it was stored.
+ */
+async function saveForAccount(
+  key: string,
+  session: string | undefined,
+  value: unknown,
+): Promise<boolean> {
+  const text = JSON.stringify({ session, value });
+  if (!(await isCurrentSession(session))) return false;
   await LocalStorage.setItem(key, text);
   return true;
+}
+
+/** Read what `saveForAccount` stored, unless it is from another sign-in. */
+async function readForAccount<T>(key: string): Promise<T | null> {
+  const raw = await LocalStorage.getItem<string>(key);
+  if (!raw) return null;
+  try {
+    // Earlier versions stored the value alone and kept it through a sign-out,
+    // so there is no telling whose it is.
+    const stored = JSON.parse(raw) as { session?: string; value?: T };
+    if (stored.value === undefined) return null;
+    return (await isCurrentSession(stored.session)) ? stored.value : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -201,17 +225,17 @@ export async function loadChannels(allowPartial = false): Promise<Channel[]> {
   // Storage answers without connecting, which is where a logout from Raycast's
   // settings is otherwise noticed.
   await clearIfSignedOut();
-  const raw = await LocalStorage.getItem<string>(CHANNELS_KEY);
-  if (raw) {
-    try {
-      const stored = JSON.parse(raw) as Channel[];
-      if (stored.length > 0) return stored;
-    } catch {
-      // Unreadable — sweep again below.
-    }
-  }
-  return refreshChannels(allowPartial);
+  const stored = await readForAccount<Channel[]>(CHANNELS_KEY);
+  return stored?.length ? stored : refreshChannels(allowPartial);
 }
+
+/** The sweep under way, shared by everything that asks under one sign-in. */
+let sweeping:
+  | {
+      session: string | undefined;
+      result: ReturnType<typeof sweepAllChannels>;
+    }
+  | undefined;
 
 /**
  * Re-sweep the server and replace the stored list. Without `allowPartial`, a
@@ -220,10 +244,17 @@ export async function loadChannels(allowPartial = false): Promise<Channel[]> {
 export async function refreshChannels(
   allowPartial = false,
 ): Promise<Channel[]> {
+  const session = await connectedSession();
   // Checked as a whole, so a sign-out partway can't mix two accounts' channels.
-  const { channels, failure } = await readSignedIn(sweepAllChannels);
+  if (!sweeping || sweeping.session !== session) {
+    sweeping = { session, result: readSignedIn(sweepAllChannels) };
+  }
+  const current = sweeping;
+  const { channels, failure } = await current.result.finally(() => {
+    if (sweeping === current) sweeping = undefined;
+  });
   if (failure && !(allowPartial && channels.length > 0)) throw failure;
-  if (!(await saveForAccount(CHANNELS_KEY, channels))) {
+  if (!(await saveForAccount(CHANNELS_KEY, session, channels))) {
     throw new AuthRequiredError();
   }
   return channels;
@@ -238,24 +269,25 @@ export async function refreshChannels(
  * reach one — an exact name ranks first — so the pickers call this as you type
  * and merge whatever comes back.
  */
-export async function searchChannels(query: string): Promise<Channel[]> {
+export async function searchChannels(
+  query: string,
+): Promise<{ channels: Channel[]; session: string | undefined }> {
   const text = query.trim();
-  if (text.length < 2) return [];
-  return searchChannelsRaw(text);
+  const session = await connectedSession();
+  return {
+    channels: text.length < 2 ? [] : await searchChannelsRaw(text),
+    session,
+  };
 }
 
-/** Add newly-found channels to the stored list, so they stay available. */
-export async function rememberChannels(found: Channel[]): Promise<void> {
+/** Add channels found under `session` to the stored list, so they stay. */
+export async function rememberChannels(
+  found: Channel[],
+  session: string | undefined,
+): Promise<void> {
   if (found.length === 0) return;
-  const raw = await LocalStorage.getItem<string>(CHANNELS_KEY);
-  if (!raw) return; // Nothing swept yet; the first sweep will cover it.
-
-  let stored: Channel[];
-  try {
-    stored = JSON.parse(raw) as Channel[];
-  } catch {
-    return;
-  }
+  const stored = await readForAccount<Channel[]>(CHANNELS_KEY);
+  if (!stored) return; // Nothing swept yet; the first sweep will cover it.
 
   const byId = new Map(stored.map((c) => [c.id, c]));
   const before = byId.size;
@@ -265,7 +297,7 @@ export async function rememberChannels(found: Channel[]): Promise<void> {
   const merged = [...byId.values()].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
-  await saveForAccount(CHANNELS_KEY, merged);
+  await saveForAccount(CHANNELS_KEY, session, merged);
 }
 
 export interface DefaultChannel {
@@ -281,29 +313,29 @@ export interface DefaultChannel {
  * can't be populated from the channel list at runtime.
  */
 export async function getDefaultChannel(): Promise<DefaultChannel | null> {
-  const raw = await LocalStorage.getItem<string>(DEFAULT_CHANNEL_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as DefaultChannel;
-  } catch {
-    return null;
-  }
+  return readForAccount<DefaultChannel>(DEFAULT_CHANNEL_KEY);
 }
 
+/** `session` is the sign-in whose channels the pick was made from. */
 export async function setDefaultChannel(
   channel: DefaultChannel | null,
+  session: string | undefined,
 ): Promise<void> {
-  if (!channel) {
-    await LocalStorage.removeItem(DEFAULT_CHANNEL_KEY);
-  } else if (!(await saveForAccount(DEFAULT_CHANNEL_KEY, channel))) {
+  if (!(await saveForAccount(DEFAULT_CHANNEL_KEY, session, channel))) {
     throw new AuthRequiredError();
   }
 }
 
-/** Record the channel a task was just created in, with when it happened. */
-export async function rememberLastChannel(name: string): Promise<void> {
+/**
+ * Record the channel a task was just created in, with when it happened.
+ * `session` is the sign-in the channel was picked under.
+ */
+export async function rememberLastChannel(
+  name: string,
+  session: string | undefined,
+): Promise<void> {
   if (!name) return;
-  await saveForAccount(LAST_CHANNEL_KEY, { name, at: Date.now() });
+  await saveForAccount(LAST_CHANNEL_KEY, session, { name, at: Date.now() });
 }
 
 /**
@@ -314,15 +346,12 @@ export async function getRecentChannel(
   withinMinutes: number,
 ): Promise<string | null> {
   if (withinMinutes <= 0) return null;
-  const raw = await LocalStorage.getItem<string>(LAST_CHANNEL_KEY);
-  if (!raw) return null;
-  try {
-    const { name, at } = JSON.parse(raw) as { name: string; at: number };
-    const freshFor = withinMinutes * 60_000;
-    return name && Date.now() - at < freshFor ? name : null;
-  } catch {
-    return null;
-  }
+  const last = await readForAccount<{ name: string; at: number }>(
+    LAST_CHANNEL_KEY,
+  );
+  return last && Date.now() - last.at < withinMinutes * 60_000
+    ? last.name
+    : null;
 }
 
 // ---------------------------------------------------------------------------

@@ -7,7 +7,6 @@ import {
   Keyboard,
   List,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
 import { withAccountCheck } from "./components/with-account-check";
 import { useState } from "react";
 import { AddObjectiveForm } from "./components/add-objective-form";
@@ -28,6 +27,7 @@ import { Objective, Task } from "./lib/types";
 import { workspaceSlug } from "./lib/urls";
 import { useTaskDays } from "./lib/use-task-days";
 import { parseWeekStart, weekStart } from "./lib/week";
+import { useAccountPromise } from "./lib/use-account-promise";
 
 /** "3 tasks · 2h 15m" for a day's header. */
 function daySummary(tasks: Task[]): string {
@@ -58,7 +58,7 @@ function ViewWeek() {
     error: objectivesError,
     mutate: mutateObjectives,
     revalidate: revalidateObjectives,
-  } = useCachedPromise(getObjectives, [today], {
+  } = useAccountPromise(getObjectives, [today], {
     onError: (error) => reportError(error, "Failed to load objectives"),
   });
 

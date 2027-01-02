@@ -1,8 +1,8 @@
-import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { DayTasks, getActiveTimers, withActiveTimers } from "./sunsama-client";
 import { AuthRequiredError, reportError } from "./errors";
 import { taskActions } from "./task-actions";
+import { useAccountPromise } from "./use-account-promise";
 
 /**
  * The tasks a list shows, by day, with running timers folded in, the clock
@@ -16,14 +16,14 @@ export function useTaskDays(
 ) {
   // useCachedPromise paints the last-seen tasks instantly on open, then
   // revalidates in the background (top loading bar) — no waiting for a fetch.
-  const { data, isLoading, error, revalidate, mutate } = useCachedPromise(
+  const { data, isLoading, error, revalidate, mutate } = useAccountPromise(
     load,
     [key],
     { onError: (error) => reportError(error, "Failed to load tasks") },
   );
   // Separate request so the list paints as soon as the tasks land; the timers
   // only decorate rows. Failing to read them must not empty the list.
-  const { data: timers, revalidate: revalidateTimers } = useCachedPromise(
+  const { data: timers, revalidate: revalidateTimers } = useAccountPromise(
     getActiveTimers,
     [],
     { onError: () => undefined },

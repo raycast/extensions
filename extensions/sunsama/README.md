@@ -20,6 +20,7 @@ again.
 
 If you do need to disconnect, run **View Today's Tasks** and pick **Sign Out of
 Sunsama** from the actions. That also clears your saved tasks and default channel.
+The same goes for a sign-in that expires, since the next one may be another account.
 The next command you run will ask you to sign in again.
 
 ## Commands

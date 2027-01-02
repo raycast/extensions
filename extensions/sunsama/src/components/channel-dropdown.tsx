@@ -1,5 +1,4 @@
 import { Action, Form, Icon, Keyboard } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { Channel } from "../lib/types";
 import {
@@ -8,8 +7,10 @@ import {
   rememberChannels,
   searchChannels,
 } from "../lib/sunsama-client";
+import { shownSession } from "../lib/mcp";
 import { matchesChannel, matchesNoChannel } from "../lib/channels";
-import { reportError, runWithToast } from "../lib/errors";
+import { AuthRequiredError, reportError, runWithToast } from "../lib/errors";
+import { useAccountPromise } from "../lib/use-account-promise";
 
 export interface Channels {
   list: Channel[];
@@ -18,8 +19,12 @@ export interface Channels {
   ready: boolean;
   /** What's currently typed, for the picker to narrow its own items with. */
   query: string;
+  /** The sign-in the list belongs to, to save a pick from it under. */
+  session: string | undefined;
   /** Feed the picker's search text in, so the server can be asked too. */
   onSearchTextChange: (text: string) => void;
+  /** Read the list again, under whichever sign-in is stored now. */
+  reload: () => void;
   /** Re-sweep the server and replace the stored list. */
   refresh: () => Promise<void>;
 }
@@ -45,7 +50,7 @@ export function useChannels(): Channels {
     return () => clearTimeout(id);
   }, [query]);
 
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useAccountPromise(
     loadChannels,
     [true],
     {
@@ -53,7 +58,12 @@ export function useChannels(): Channels {
     },
   );
 
-  const stored = useMemo(() => data ?? [], [data]);
+  // Signed out while this was open: they may not be the next account's.
+  const signedOut = error instanceof AuthRequiredError;
+  const stored = useMemo(
+    () => (signedOut ? [] : (data ?? [])),
+    [data, signedOut],
+  );
 
   // Ask the server only when nothing stored matches what was typed. Searching
   // on every keystroke means results arriving mid-type, which reshuffles the
@@ -65,7 +75,7 @@ export function useChannels(): Channels {
     [stored, text],
   );
 
-  const { data: found, isLoading: isSearching } = useCachedPromise(
+  const { data: search, isLoading: isSearching } = useAccountPromise(
     searchChannels,
     [text],
     {
@@ -77,11 +87,15 @@ export function useChannels(): Channels {
     },
   );
 
+  // Results kept from the last search can be from before a new sign-in.
+  const session = shownSession();
+  const found = search?.session === session ? search?.channels : undefined;
+
   // Everything the server returned is a real channel, so it all goes into
   // storage and widens the list for next time.
   useEffect(() => {
-    if (found?.length) void rememberChannels(found);
-  }, [found]);
+    if (found?.length) void rememberChannels(found, session);
+  }, [found, session]);
 
   // Merged as-is; the pickers narrow it themselves with `matchesChannel`.
   const list = useMemo(() => {
@@ -103,7 +117,9 @@ export function useChannels(): Channels {
     // length also keeps this right for an account with no channels at all.
     ready: data !== undefined || !isLoading,
     query,
+    session,
     onSearchTextChange: setQuery,
+    reload: revalidate,
     refresh: async () => {
       const ok = await runWithToast(
         {

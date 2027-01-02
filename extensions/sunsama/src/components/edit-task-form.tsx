@@ -23,6 +23,7 @@ import {
   subtasksWithPlannedTime,
 } from "../lib/sunsama-client";
 import { runWithToast } from "../lib/errors";
+import { connectedSession, requireSession } from "../lib/mcp";
 import { toDayString } from "../lib/date";
 import { isPriority } from "../lib/priority";
 import { parseDuration } from "../lib/time";
@@ -238,7 +239,9 @@ export function EditTaskForm({ task, day, onSaved }: Props) {
         },
         async () => {
           try {
+            const session = await connectedSession();
             for (const change of changes) {
+              await requireSession(session);
               await change.run();
               change.commit();
               applied++;

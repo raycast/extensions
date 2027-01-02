@@ -1,3 +1,4 @@
+import { connectedSession, requireSession } from "../lib/mcp";
 import { getActiveTimers, stopTimer } from "../lib/sunsama-client";
 
 type Input = {
@@ -17,6 +18,7 @@ type Input = {
 export default async function tool(input: Input) {
   const taskId = input.taskId?.trim();
 
+  const session = await connectedSession();
   const active = await getActiveTimers();
   if (active.length === 0) {
     return { stopped: [], reason: "No timer is running." };
@@ -35,6 +37,7 @@ export default async function tool(input: Input) {
   const failed: Array<{ taskId: string; error: string }> = [];
   for (const { taskId, subtaskId } of targets) {
     try {
+      await requireSession(session);
       await stopTimer(taskId, subtaskId);
       stopped.push(taskId);
     } catch (error) {
