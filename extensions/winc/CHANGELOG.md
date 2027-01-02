@@ -1,6 +1,6 @@
 # Winc Changelog
 
-## [Open with Winc] - {PR_MERGE_DATE}
+## [Open with Winc] - 2027-01-02
 
 - You can now open selected files and folders from Finder or Path Finder in Winc. If nothing is selected, the command opens Finder’s current folder.
 
